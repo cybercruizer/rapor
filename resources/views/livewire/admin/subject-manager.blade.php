@@ -1,0 +1,119 @@
+<div class="space-y-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">Master Mata Pelajaran</h1>
+        <p class="text-sm text-slate-500 mt-1">Kelola daftar mata pelajaran SMK beserta kelompok dan ringkasan capaian kompetensi.</p>
+    </div>
+
+    @if(session('status'))
+        <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
+            {{ session('status') }}
+        </div>
+    @endif
+
+    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900">Import Excel Mata Pelajaran</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Format kolom: <code class="bg-slate-100 px-1 rounded">kode, nama, kelompok, ringkasan_kompetensi</code>. Update otomatis berdasarkan <strong>kode</strong>.
+                </p>
+            </div>
+            <button type="button" wire:click="downloadTemplate"
+                class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">
+                ↓ Unduh Template Excel
+            </button>
+        </div>
+
+        <form wire:submit="importExcel" class="flex flex-col md:flex-row gap-3 md:items-end">
+            <div class="flex-1">
+                <input type="file" wire:model="excelFile" accept=".xlsx,.xls"
+                    class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                @error('excelFile') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+            </div>
+            <button type="submit" wire:loading.attr="disabled"
+                class="rounded-lg bg-slate-900 text-white px-5 py-2 text-sm font-medium hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap">
+                <span wire:loading.remove wire:target="importExcel">Import Data Mapel</span>
+                <span wire:loading wire:target="importExcel">Mengimpor...</span>
+            </button>
+        </form>
+
+        @if($createdCount !== null)
+            <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+                <div class="font-medium text-slate-800">
+                    Hasil Import: <span class="text-emerald-700">{{ $createdCount }} baru</span>,
+                    <span class="text-blue-700">{{ $updatedCount }} diperbarui</span>,
+                    <span class="text-amber-700">{{ $skippedCount }} dilewati</span>.
+                </div>
+                @if($importErrors !== [])
+                    <ul class="list-disc list-inside text-red-600 space-y-0.5">
+                        @foreach($importErrors as $err)
+                            <li>{{ $err }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
+    </div>
+
+    <form wire:submit="save" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Kode Mapel *</label>
+                <input type="text" wire:model="code" placeholder="MTK" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @error('code') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Nama Mata Pelajaran *</label>
+                <input type="text" wire:model="name" placeholder="Matematika" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                @error('name') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Kelompok di Rapor *</label>
+                <select wire:model="group_name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="A. Mata Pelajaran Umum">A. Mata Pelajaran Umum</option>
+                    <option value="B. Mata Pelajaran Kejuruan">B. Mata Pelajaran Kejuruan</option>
+                    <option value="C. Mata Pelajaran Pilihan">C. Mata Pelajaran Pilihan</option>
+                </select>
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-xs font-medium text-slate-700 mb-1">Template Ringkasan Kompetensi</label>
+                <input type="text" wire:model="competency_summary" placeholder="memahami konsep dan menerapkan keterampilan..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            @if($editingId)
+                <button type="button" wire:click="resetForm" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">Batal</button>
+            @endif
+            <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+                {{ $editingId ? 'Simpan Perubahan' : '+ Tambah Mapel' }}
+            </button>
+        </div>
+    </form>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3">Kode</th>
+                    <th class="px-4 py-3">Mata Pelajaran</th>
+                    <th class="px-4 py-3">Kelompok</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @foreach($subjects as $subject)
+                    <tr>
+                        <td class="px-4 py-3 font-mono text-xs">{{ $subject->code }}</td>
+                        <td class="px-4 py-3 font-medium text-slate-900">{{ $subject->name }}</td>
+                        <td class="px-4 py-3 text-slate-600">{{ $subject->group_name }}</td>
+                        <td class="px-4 py-3 text-right space-x-3">
+                            <button wire:click="edit({{ $subject->id }})" class="text-xs font-medium text-blue-600 hover:underline">Edit</button>
+                            <button wire:click="delete({{ $subject->id }})" wire:confirm="Hapus mata pelajaran ini?" class="text-xs font-medium text-red-600 hover:underline">Hapus</button>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>

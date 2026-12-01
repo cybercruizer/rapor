@@ -1,0 +1,162 @@
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Kelas & Penempatan Murid</h1>
+            <p class="text-sm text-slate-500 mt-1">Atur rombongan belajar, wali kelas, dan anggota murid per tahun ajaran.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <select wire:model.live="filterMajorId" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="">Semua Jurusan</option>
+                @foreach($majors as $m)
+                    <option value="{{ $m->id }}">{{ $m->code }} - {{ $m->name }}</option>
+                @endforeach
+            </select>
+            <select wire:model.live="selectedYearId" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                @foreach($years as $y)
+                    <option value="{{ $y->id }}">TA {{ $y->name }} {{ $y->is_active ? '(Aktif)' : '' }}</option>
+                @endforeach
+            </select>
+            <button type="button" wire:click="openCreateModal"
+                class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800 whitespace-nowrap">
+                + Tambah Kelas
+            </button>
+        </div>
+    </div>
+
+    @if(session('status'))
+        <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
+            {{ session('status') }}
+        </div>
+    @endif
+
+    @if($showFormModal)
+        <div class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl">
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-base font-bold text-slate-900">
+                        {{ $editingId ? 'Edit Kelas' : 'Tambah Kelas Baru' }}
+                    </h2>
+                    <button type="button" wire:click="closeModal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+                </div>
+
+                <form wire:submit="createClassroom" class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Jurusan</label>
+                            <select wire:model="major_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                <option value="">-- Umum / Tanpa Jurusan --</option>
+                                @foreach($majors as $m)
+                                    <option value="{{ $m->id }}">{{ $m->code }} - {{ $m->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Tingkat</label>
+                            <select wire:model.live="grade_level" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                <option value="10">Kelas X (10)</option>
+                                <option value="11">Kelas XI (11)</option>
+                                <option value="12">Kelas XII (12)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nama Kelas *</label>
+                            <input type="text" wire:model="name" placeholder="X TKJ 1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @error('name') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Fase</label>
+                            <input type="text" wire:model="phase" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Wali Kelas</label>
+                            <select wire:model="homeroom_teacher_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                <option value="">-- Pilih Wali Kelas --</option>
+                                @foreach($teachers as $teacher)
+                                    <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                        <button type="button" wire:click="closeModal" class="px-4 py-2 rounded-lg border border-slate-300 text-sm hover:bg-slate-50">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+                            {{ $editingId ? 'Simpan Perubahan' : 'Simpan Kelas' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3">Kelas</th>
+                        <th class="px-4 py-3">Wali Kelas</th>
+                        <th class="px-4 py-3">Murid</th>
+                        <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($classrooms as $classroom)
+                        <tr class="{{ $managingClassroomId === $classroom->id ? 'bg-blue-50/50' : '' }}">
+                            <td class="px-4 py-3 font-medium text-slate-900">
+                                {{ $classroom->name }}
+                                <span class="text-xs text-slate-500 block">
+                                    {{ $classroom->major ? $classroom->major->code.' · ' : '' }}Tingkat {{ $classroom->grade_level }} · Fase {{ $classroom->phase }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">{{ $classroom->homeroomTeacher?->name ?? '-' }}</td>
+                            <td class="px-4 py-3">{{ $classroom->students->count() }}</td>
+                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                                <button wire:click="manageStudents({{ $classroom->id }})" class="text-xs font-medium text-blue-600 hover:underline">Anggota</button>
+                                <button wire:click="editClassroom({{ $classroom->id }})" class="text-xs font-medium text-slate-700 hover:underline">Edit</button>
+                                <button wire:click="deleteClassroom({{ $classroom->id }})" wire:confirm="Hapus kelas ini?" class="text-xs font-medium text-red-600 hover:underline">Hapus</button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="px-4 py-6 text-center text-slate-500">Belum ada kelas pada tahun ajaran ini.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+            @if($managingClassroom)
+                <h2 class="font-bold text-slate-900">Anggota Kelas: {{ $managingClassroom->name }}</h2>
+                <div class="flex gap-2">
+                    <select wire:model="selectedStudentId" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">-- Pilih Murid Belum Punya Kelas --</option>
+                        @foreach($availableStudents as $student)
+                            <option value="{{ $student->id }}">{{ $student->nis }} - {{ $student->name }}</option>
+                        @endforeach
+                    </select>
+                    <button wire:click="assignStudent" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800">
+                        Masukkan
+                    </button>
+                </div>
+
+                <ul class="divide-y divide-slate-100 text-sm">
+                    @forelse($managingClassroom->students as $student)
+                        <li class="py-2 flex items-center justify-between">
+                            <span><span class="font-mono text-xs text-slate-500 mr-2">{{ $student->nis }}</span>{{ $student->name }}</span>
+                            <button wire:click="removeStudent({{ $student->id }})" class="text-xs text-red-600 hover:underline">Keluarkan</button>
+                        </li>
+                    @empty
+                        <li class="py-4 text-center text-slate-500">Belum ada murid di kelas ini.</li>
+                    @endforelse
+                </ul>
+            @else
+                <div class="py-12 text-center text-sm text-slate-500">
+                    Klik <strong>Anggota</strong> pada salah satu kelas untuk menambahkan atau mengeluarkan murid.
+                </div>
+            @endif
+        </div>
+    </div>
+</div>

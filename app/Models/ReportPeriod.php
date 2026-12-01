@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ReportPeriod extends Model
+{
+    public const SEMESTER_GASAL = 'gasal';
+
+    public const SEMESTER_GENAP = 'genap';
+
+    public const TYPE_TENGAH_SEMESTER = 'tengah_semester';
+
+    public const TYPE_AKHIR_SEMESTER = 'akhir_semester';
+
+    protected $fillable = [
+        'academic_year_id',
+        'semester',
+        'report_type',
+        'is_active',
+        'report_place',
+        'report_date',
+        'margin_top',
+        'margin_right',
+        'margin_bottom',
+        'margin_left',
+        'layout_breaks',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'report_date' => 'date',
+            'margin_top' => 'integer',
+            'margin_right' => 'integer',
+            'margin_bottom' => 'integer',
+            'margin_left' => 'integer',
+            'layout_breaks' => 'array',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function layoutConfig(): array
+    {
+        $breaks = $this->layout_breaks ?? [];
+
+        return [
+            'margin_top' => $this->margin_top ?? 14,
+            'margin_right' => $this->margin_right ?? 16,
+            'margin_bottom' => $this->margin_bottom ?? 20,
+            'margin_left' => $this->margin_left ?? 16,
+            'break_after_subject_no' => isset($breaks['break_after_subject_no']) && $breaks['break_after_subject_no'] !== ''
+                ? (int) $breaks['break_after_subject_no']
+                : null,
+            'before_cocurricular' => (bool) ($breaks['before_cocurricular'] ?? false),
+            'before_extracurricular' => (bool) ($breaks['before_extracurricular'] ?? false),
+            'before_attendance' => (bool) ($breaks['before_attendance'] ?? false),
+            'before_signature' => (bool) ($breaks['before_signature'] ?? false),
+            'show_header_title' => (bool) ($breaks['show_header_title'] ?? true),
+            'show_header_meta' => (bool) ($breaks['show_header_meta'] ?? true),
+            'custom_header_title' => isset($breaks['custom_header_title']) && trim((string) $breaks['custom_header_title']) !== ''
+                ? trim((string) $breaks['custom_header_title'])
+                : null,
+            'custom_header_subtitle' => isset($breaks['custom_header_subtitle']) && trim((string) $breaks['custom_header_subtitle']) !== ''
+                ? trim((string) $breaks['custom_header_subtitle'])
+                : null,
+        ];
+    }
+
+    public function academicYear(): BelongsTo
+    {
+        return $this->belongsTo(AcademicYear::class);
+    }
+
+    public function grades(): HasMany
+    {
+        return $this->hasMany(Grade::class);
+    }
+
+    public function studentReports(): HasMany
+    {
+        return $this->hasMany(StudentReport::class);
+    }
+
+    public function isOddSemester(): bool
+    {
+        return $this->semester === self::SEMESTER_GASAL;
+    }
+
+    public function isEvenSemester(): bool
+    {
+        return $this->semester === self::SEMESTER_GENAP;
+    }
+
+    public function isMidterm(): bool
+    {
+        return $this->report_type === self::TYPE_TENGAH_SEMESTER;
+    }
+
+    public function isFinal(): bool
+    {
+        return $this->report_type === self::TYPE_AKHIR_SEMESTER;
+    }
+
+    /**
+     * Rapor semester gasal tidak menampilkan tanda tangan Kepala Sekolah.
+     */
+    public function requiresPrincipalSignature(): bool
+    {
+        return $this->isEvenSemester();
+    }
+
+    /**
+     * Keterangan naik kelas / tidak naik kelas ditampilkan pada rapor semester genap.
+     */
+    public function supportsPromotion(): bool
+    {
+        return $this->isEvenSemester();
+    }
+
+    public function label(): string
+    {
+        $type = $this->isMidterm() ? 'Tengah Semester' : 'Akhir Semester';
+        $semester = $this->isOddSemester() ? 'Gasal' : 'Genap';
+
+        return "{$type} {$semester}";
+    }
+
+    public function chronologicalOrder(): int
+    {
+        $semesterOffset = $this->isOddSemester() ? 0 : 2;
+        $typeOffset = $this->isMidterm() ? 1 : 2;
+
+        return $semesterOffset + $typeOffset;
+    }
+
+    public static function active(): ?self
+    {
+        return static::query()->where('is_active', true)->first();
+    }
+}

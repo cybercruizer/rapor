@@ -1,0 +1,288 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Exports\StudentTemplateExport;
+use App\Imports\StudentsImport;
+use App\Models\Student;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+use Maatwebsite\Excel\Facades\Excel;
+
+#[Layout('components.layouts.app')]
+#[Title('Data Murid - Admin')]
+class StudentManager extends Component
+{
+    use WithFileUploads;
+
+    public $excelFile = null;
+
+    public ?int $createdCount = null;
+
+    public ?int $updatedCount = null;
+
+    public ?int $skippedCount = null;
+
+    /** @var array<int, string> */
+    public array $importErrors = [];
+
+    public bool $showFormModal = false;
+
+    public ?int $editingId = null;
+
+    public string $search = '';
+
+    public string $statusFilter = '';
+
+    public string $nis = '';
+
+    public string $nisn = '';
+
+    public string $name = '';
+
+    public string $status = Student::STATUS_AKTIF;
+
+    public string $birth_place = '';
+
+    public string $birth_date = '';
+
+    public string $gender = 'Laki-laki';
+
+    public string $religion = 'Islam';
+
+    public string $family_status = 'Anak';
+
+    public string $child_order = '1';
+
+    public string $previous_school = '';
+
+    public string $diploma_year = '';
+
+    public string $diploma_number = '';
+
+    public string $accepted_class = 'X';
+
+    public string $accepted_date = '';
+
+    public string $address = '';
+
+    public string $village = '';
+
+    public string $district = '';
+
+    public string $city = '';
+
+    public string $province = '';
+
+    public string $phone = '';
+
+    public string $father_name = '';
+
+    public string $mother_name = '';
+
+    public string $father_job = '';
+
+    public string $mother_job = '';
+
+    public string $parent_street = '';
+
+    public string $parent_village = '';
+
+    public string $parent_district = '';
+
+    public string $parent_city = '';
+
+    public string $parent_province = '';
+
+    public string $parent_phone = '';
+
+    public string $guardian_name = '';
+
+    public string $guardian_job = '';
+
+    public string $guardian_address = '';
+
+    public string $guardian_phone = '';
+
+    public function edit(int $id): void
+    {
+        $s = Student::findOrFail($id);
+        $this->editingId = $s->id;
+        $this->nis = $s->nis;
+        $this->nisn = $s->nisn ?? '';
+        $this->name = $s->name;
+        $this->status = $s->status ?? Student::STATUS_AKTIF;
+        $this->birth_place = $s->birth_place ?? '';
+        $this->birth_date = $s->birth_date?->format('Y-m-d') ?? '';
+        $this->gender = $s->gender ?? 'Laki-laki';
+        $this->religion = $s->religion ?? 'Islam';
+        $this->family_status = $s->family_status ?? 'Anak';
+        $this->child_order = $s->child_order ?? '1';
+        $this->previous_school = $s->previous_school ?? '';
+        $this->diploma_year = $s->diploma_year ?? '';
+        $this->diploma_number = $s->diploma_number ?? '';
+        $this->accepted_class = $s->accepted_class ?? 'X';
+        $this->accepted_date = $s->accepted_date?->format('Y-m-d') ?? '';
+        $this->address = $s->address ?? '';
+        $this->village = $s->village ?? '';
+        $this->district = $s->district ?? '';
+        $this->city = $s->city ?? '';
+        $this->province = $s->province ?? '';
+        $this->phone = $s->phone ?? '';
+        $this->father_name = $s->father_name ?? '';
+        $this->mother_name = $s->mother_name ?? '';
+        $this->father_job = $s->father_job ?? '';
+        $this->mother_job = $s->mother_job ?? '';
+        $this->parent_street = $s->parent_street ?? '';
+        $this->parent_village = $s->parent_village ?? '';
+        $this->parent_district = $s->parent_district ?? '';
+        $this->parent_city = $s->parent_city ?? '';
+        $this->parent_province = $s->parent_province ?? '';
+        $this->parent_phone = $s->parent_phone ?? '';
+        $this->guardian_name = $s->guardian_name ?? '';
+        $this->guardian_job = $s->guardian_job ?? '';
+        $this->guardian_address = $s->guardian_address ?? '';
+        $this->guardian_phone = $s->guardian_phone ?? '';
+        $this->showFormModal = true;
+    }
+
+    public function openCreateModal(): void
+    {
+        $this->resetForm();
+        $this->showFormModal = true;
+    }
+
+    public function closeModal(): void
+    {
+        $this->resetForm();
+        $this->showFormModal = false;
+    }
+
+    public function resetForm(): void
+    {
+        $this->reset([
+            'editingId', 'nis', 'nisn', 'name', 'birth_place', 'birth_date',
+            'previous_school', 'diploma_year', 'diploma_number', 'accepted_date',
+            'address', 'village', 'district', 'city', 'province', 'phone',
+            'father_name', 'mother_name', 'father_job', 'mother_job',
+            'parent_street', 'parent_village', 'parent_district', 'parent_city', 'parent_province', 'parent_phone',
+            'guardian_name', 'guardian_job', 'guardian_address', 'guardian_phone',
+        ]);
+        $this->gender = 'Laki-laki';
+        $this->religion = 'Islam';
+        $this->status = Student::STATUS_AKTIF;
+        $this->family_status = 'Anak';
+        $this->child_order = '1';
+        $this->accepted_class = 'X';
+    }
+
+    public function save(): void
+    {
+        $validated = $this->validate([
+            'nis' => ['required', 'string', 'max:30', Rule::unique('students', 'nis')->ignore($this->editingId)],
+            'nisn' => ['nullable', 'string', 'max:30', Rule::unique('students', 'nisn')->ignore($this->editingId)],
+            'name' => ['required', 'string', 'max:255'],
+            'status' => ['required', 'in:aktif,keluar,mutasi'],
+            'birth_place' => ['nullable', 'string', 'max:100'],
+            'birth_date' => ['nullable', 'date'],
+            'gender' => ['nullable', 'in:Laki-laki,Perempuan'],
+            'religion' => ['nullable', 'string', 'max:30'],
+            'family_status' => ['nullable', 'string', 'max:50'],
+            'child_order' => ['nullable', 'string', 'max:10'],
+            'previous_school' => ['nullable', 'string', 'max:255'],
+            'diploma_year' => ['nullable', 'string', 'max:10'],
+            'diploma_number' => ['nullable', 'string', 'max:50'],
+            'accepted_class' => ['nullable', 'string', 'max:20'],
+            'accepted_date' => ['nullable', 'date'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'village' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'province' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'father_name' => ['nullable', 'string', 'max:255'],
+            'mother_name' => ['nullable', 'string', 'max:255'],
+            'father_job' => ['nullable', 'string', 'max:100'],
+            'mother_job' => ['nullable', 'string', 'max:100'],
+            'parent_street' => ['nullable', 'string', 'max:255'],
+            'parent_village' => ['nullable', 'string', 'max:100'],
+            'parent_district' => ['nullable', 'string', 'max:100'],
+            'parent_city' => ['nullable', 'string', 'max:100'],
+            'parent_province' => ['nullable', 'string', 'max:100'],
+            'parent_phone' => ['nullable', 'string', 'max:50'],
+            'guardian_name' => ['nullable', 'string', 'max:255'],
+            'guardian_job' => ['nullable', 'string', 'max:100'],
+            'guardian_address' => ['nullable', 'string', 'max:255'],
+            'guardian_phone' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $validated['nisn'] = $validated['nisn'] ?: null;
+        $validated['birth_date'] = $validated['birth_date'] ?: null;
+        $validated['accepted_date'] = $validated['accepted_date'] ?: null;
+
+        if ($this->editingId) {
+            Student::whereKey($this->editingId)->update($validated);
+            session()->flash('status', 'Data murid berhasil diperbarui.');
+        } else {
+            Student::create($validated);
+            session()->flash('status', 'Murid baru berhasil ditambahkan.');
+        }
+
+        $this->resetForm();
+        $this->showFormModal = false;
+    }
+
+    public function delete(int $id): void
+    {
+        Student::whereKey($id)->delete();
+        session()->flash('status', 'Data murid berhasil dihapus.');
+    }
+
+    public function downloadTemplate()
+    {
+        return Excel::download(new StudentTemplateExport(), 'template-data-murid.xlsx');
+    }
+
+    public function importExcel(): void
+    {
+        $this->validate([
+            'excelFile' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+        ]);
+
+        $import = new StudentsImport();
+        Excel::import($import, $this->excelFile->getRealPath());
+
+        $this->createdCount = $import->createdCount;
+        $this->updatedCount = $import->updatedCount;
+        $this->skippedCount = $import->skippedCount;
+        $this->importErrors = $import->errors;
+        $this->reset('excelFile');
+
+        session()->flash(
+            'status',
+            "Import selesai: {$import->createdCount} murid baru, {$import->updatedCount} diperbarui."
+        );
+    }
+
+    public function render()
+    {
+        $students = Student::query()
+            ->when($this->statusFilter !== '', fn ($q) => $q->where('status', $this->statusFilter))
+            ->when($this->search, function ($query): void {
+                $query->where(function ($sub): void {
+                    $sub->where('name', 'like', '%'.$this->search.'%')
+                        ->orWhere('nis', 'like', '%'.$this->search.'%')
+                        ->orWhere('nisn', 'like', '%'.$this->search.'%');
+                });
+            })
+            ->orderBy('name')
+            ->get();
+
+        return view('livewire.admin.student-manager', [
+            'students' => $students,
+        ]);
+    }
+}
