@@ -350,6 +350,11 @@
             </div>
         @endif
 
+        <div class="keep-together">
+            <div class="section-label">Tanggapan Orang Tua / Wali Murid</div>
+            <div class="box-body" style="min-height: 36px;"></div>
+        </div>
+
         @if($layout['before_signature'])
             <div class="page-break"></div>
         @endif

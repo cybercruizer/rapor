@@ -19,6 +19,7 @@ use App\Livewire\Extracurricular\ExtracurricularManager;
 use App\Livewire\Homeroom\HomeroomGradeUpload;
 use App\Livewire\Homeroom\StudentNonAcademicForm;
 use App\Livewire\Homeroom\StudentReportList;
+use App\Livewire\LeggerViewer;
 use App\Livewire\Profile\ProfileEditor;
 use App\Livewire\Teacher\GradeUploadManager;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::get('/ekstrakurikuler', ExtracurricularManager::class)->name('extracurriculars');
+    Route::get('/legger', LeggerViewer::class)->name('legger')->middleware('role:admin,homeroom');
 
     Route::prefix('guru')->name('teacher.')->middleware('role:teacher')->group(function (): void {
         Route::get('/nilai', GradeUploadManager::class)->name('grades');
