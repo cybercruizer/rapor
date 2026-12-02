@@ -14,8 +14,31 @@
             $activeYear = \App\Models\AcademicYear::active();
             $activePeriod = \App\Models\ReportPeriod::active();
         @endphp
-        <div class="min-h-screen flex flex-col md:flex-row">
-            <aside class="w-full md:w-64 bg-slate-900 text-slate-100 flex-shrink-0">
+        <div
+            class="min-h-screen flex flex-col md:flex-row"
+            x-data="{ sidebarOpen: false }"
+            @keydown.escape.window="sidebarOpen = false"
+        >
+            <header class="flex items-center gap-3 p-4 border-b border-slate-200 bg-white md:hidden">
+                <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                    aria-controls="app-sidebar"
+                    :aria-expanded="sidebarOpen"
+                    :aria-label="sidebarOpen ? 'Tutup menu' : 'Buka menu'"
+                    @click="sidebarOpen = !sidebarOpen"
+                >
+                    <svg x-show="!sidebarOpen" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    <svg x-show="sidebarOpen" x-cloak class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <span class="font-bold text-lg tracking-tight">Rapor SMK</span>
+            </header>
+
+            <aside
+                id="app-sidebar"
+                class="hidden flex-col md:flex md:w-64 md:min-h-screen bg-slate-900 text-slate-100 flex-shrink-0"
+                :class="{ '!flex': sidebarOpen }"
+            >
                 <div class="p-4 border-b border-slate-800">
                     <div class="font-bold text-lg tracking-tight">Rapor SMK</div>
                     <div class="text-xs text-slate-400 mt-1">
@@ -26,7 +49,7 @@
                     </div>
                 </div>
 
-                <nav class="p-3 space-y-1 text-sm">
+                <nav class="p-3 space-y-1 text-sm" @click="sidebarOpen = false">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg {{ request()->routeIs('dashboard') ? 'bg-slate-800 text-white font-medium' : 'text-slate-300 hover:bg-slate-800/60' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                         <span>Dashboard</span>
