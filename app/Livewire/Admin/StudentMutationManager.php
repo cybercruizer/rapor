@@ -16,6 +16,10 @@ use Livewire\Component;
 #[Title('Mutasi / Keluar Murid - Admin')]
 class StudentMutationManager extends Component
 {
+    public bool $showFormModal = false;
+
+    public ?int $editingId = null;
+
     public ?int $student_id = null;
 
     public string $mutation_type = Student::STATUS_MUTASI;
@@ -32,6 +36,34 @@ class StudentMutationManager extends Component
     {
         $this->mutation_date = now()->format('Y-m-d');
         $this->report_period_id = ReportPeriod::active()?->id;
+    }
+
+    public function openCreateModal(): void
+    {
+        $this->reset(['editingId', 'student_id', 'destination_school', 'reason']);
+        $this->mutation_type = Student::STATUS_MUTASI;
+        $this->mutation_date = now()->format('Y-m-d');
+        $this->report_period_id = ReportPeriod::active()?->id;
+        $this->showFormModal = true;
+    }
+
+    public function edit(int $id): void
+    {
+        $mutation = StudentMutation::findOrFail($id);
+        $this->editingId = $mutation->id;
+        $this->student_id = $mutation->student_id;
+        $this->mutation_type = $mutation->mutation_type;
+        $this->mutation_date = $mutation->mutation_date?->format('Y-m-d') ?? now()->format('Y-m-d');
+        $this->report_period_id = $mutation->report_period_id;
+        $this->destination_school = $mutation->destination_school ?? '';
+        $this->reason = $mutation->reason ?? '';
+        $this->showFormModal = true;
+    }
+
+    public function closeModal(): void
+    {
+        $this->reset(['editingId', 'student_id', 'destination_school', 'reason']);
+        $this->showFormModal = false;
     }
 
     public function recordMutation(): void
@@ -60,7 +92,7 @@ class StudentMutationManager extends Component
             : null;
 
         DB::transaction(function () use ($student, $validated, $period, $academicYearId, $classroomId): void {
-            StudentMutation::create([
+            $payload = [
                 'student_id' => $student->id,
                 'academic_year_id' => $academicYearId,
                 'report_period_id' => $period?->id,
@@ -70,18 +102,25 @@ class StudentMutationManager extends Component
                 'destination_school' => trim((string) $validated['destination_school']) ?: null,
                 'reason' => trim((string) $validated['reason']) ?: null,
                 'recorded_by' => Auth::id(),
-            ]);
+            ];
+
+            if ($this->editingId) {
+                StudentMutation::whereKey($this->editingId)->update($payload);
+            } else {
+                StudentMutation::create($payload);
+            }
 
             $student->update([
                 'status' => $validated['mutation_type'],
             ]);
         });
 
-        $this->reset(['student_id', 'destination_school', 'reason']);
-        $this->mutation_type = Student::STATUS_MUTASI;
-        $this->mutation_date = now()->format('Y-m-d');
+        $message = $this->editingId
+            ? "Data mutasi murid {$student->name} berhasil diperbarui."
+            : "Status murid {$student->name} berhasil diperbarui. Pada event rapor berikutnya murid tidak akan muncul di daftar kelas.";
 
-        session()->flash('status', "Status murid {$student->name} berhasil diperbarui. Pada event rapor berikutnya murid tidak akan muncul di daftar kelas.");
+        $this->closeModal();
+        session()->flash('status', $message);
     }
 
     public function reactivate(int $studentId): void
@@ -99,7 +138,16 @@ class StudentMutationManager extends Component
             ? ReportPeriod::where('academic_year_id', $activeYear->id)->get()
             : ReportPeriod::with('academicYear')->get();
 
-        $activeStudents = Student::active()->orderBy('name')->get();
+        $activeStudents = Student::query()
+            ->where(function ($q): void {
+                $q->where('status', Student::STATUS_AKTIF);
+                if ($this->student_id) {
+                    $q->orWhere('id', $this->student_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+
         $mutations = StudentMutation::with(['student', 'classroom', 'reportPeriod.academicYear'])
             ->latest('mutation_date')
             ->latest('id')

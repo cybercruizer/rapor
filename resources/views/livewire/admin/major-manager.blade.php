@@ -15,7 +15,7 @@
     @endif
 
     @if($showFormModal)
-        <div class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div wire:click.self="closeModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg">
                 <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
                     <h2 class="text-base font-bold text-slate-900">

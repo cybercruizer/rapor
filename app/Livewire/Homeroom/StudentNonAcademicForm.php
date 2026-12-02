@@ -3,6 +3,7 @@
 namespace App\Livewire\Homeroom;
 
 use App\Models\Classroom;
+use App\Models\Extracurricular;
 use App\Models\ReportPeriod;
 use App\Models\Student;
 use App\Models\StudentExtracurricular;
@@ -141,6 +142,13 @@ class StudentNonAcademicForm extends Component
 
     public function render()
     {
-        return view('livewire.homeroom.student-non-academic-form');
+        $masterExtracurriculars = Extracurricular::where('academic_year_id', $this->period->academic_year_id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->pluck('name');
+
+        return view('livewire.homeroom.student-non-academic-form', [
+            'masterExtracurriculars' => $masterExtracurriculars,
+        ]);
     }
 }

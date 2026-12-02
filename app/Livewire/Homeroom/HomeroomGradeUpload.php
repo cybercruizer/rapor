@@ -32,6 +32,10 @@ class HomeroomGradeUpload extends Component
 
     public $excelFile = null;
 
+    public bool $showConfirmImportModal = false;
+
+    public string $confirmFileName = '';
+
     public ?int $importedCount = null;
 
     public ?int $skippedCount = null;
@@ -99,7 +103,7 @@ class HomeroomGradeUpload extends Component
         );
     }
 
-    public function importGrades(): void
+    public function confirmImport(): void
     {
         $this->validate([
             'selectedClassroomId' => ['required', 'integer'],
@@ -118,6 +122,36 @@ class HomeroomGradeUpload extends Component
             return;
         }
 
+        $this->confirmFileName = $this->excelFile->getClientOriginalName();
+        $this->showConfirmImportModal = true;
+    }
+
+    public function cancelImport(): void
+    {
+        $this->showConfirmImportModal = false;
+        $this->confirmFileName = '';
+    }
+
+    public function importGrades(): void
+    {
+        $this->validate([
+            'selectedClassroomId' => ['required', 'integer'],
+            'selectedSubjectId' => ['required', 'integer'],
+            'selectedPeriodId' => ['required', 'integer'],
+            'excelFile' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ]);
+
+        $classroom = $this->resolveSelectedClassroom();
+        $subject = $this->resolveSelectedSubject($classroom);
+        $period = $this->resolveSelectedPeriod();
+
+        if (! $classroom || ! $subject || ! $period) {
+            $this->showConfirmImportModal = false;
+            session()->flash('error', 'Kelas, mata pelajaran, atau periode rapor tidak valid.');
+
+            return;
+        }
+
         $import = new GradesImport(
             $period,
             $classroom,
@@ -130,6 +164,8 @@ class HomeroomGradeUpload extends Component
         $this->importedCount = $import->importedCount;
         $this->skippedCount = $import->skippedCount;
         $this->importErrors = $import->errors;
+        $this->showConfirmImportModal = false;
+        $this->confirmFileName = '';
         $this->reset('excelFile');
 
         session()->flash('status', "Proses import selesai: {$import->importedCount} nilai disimpan untuk {$subject->name}.");

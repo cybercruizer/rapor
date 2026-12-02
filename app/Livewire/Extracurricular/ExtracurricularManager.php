@@ -4,6 +4,7 @@ namespace App\Livewire\Extracurricular;
 
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\Extracurricular;
 use App\Models\ReportPeriod;
 use App\Models\StudentExtracurricular;
 use App\Models\StudentReport;
@@ -20,7 +21,7 @@ class ExtracurricularManager extends Component
 
     public ?int $selectedClassroomId = null;
 
-    public string $extracurricularName = 'Pramuka';
+    public string $extracurricularName = '';
 
     /** @var array<int, array{score: string, description: string}> */
     public array $entries = [];
@@ -36,6 +37,11 @@ class ExtracurricularManager extends Component
                 ->orderBy('grade_level')
                 ->orderBy('name')
                 ->value('id');
+
+            $this->extracurricularName = Extracurricular::where('academic_year_id', $activeYear->id)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->value('name') ?? '';
         }
 
         $this->loadEntries();
@@ -165,14 +171,20 @@ class ExtracurricularManager extends Component
             ? Classroom::with(['students' => fn ($q) => $q->orderBy('name')])->find($this->selectedClassroomId)
             : null;
 
-        $existingNames = StudentExtracurricular::query()
-            ->select('name')
-            ->distinct()
-            ->orderBy('name')
-            ->pluck('name')
-            ->merge(['Pramuka', 'Paskibra', 'PMR', 'Futsal', 'Seni Musik', 'Rohis'])
-            ->unique()
-            ->values();
+        $masterNames = $activeYear
+            ? Extracurricular::where('academic_year_id', $activeYear->id)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->pluck('name')
+            : collect();
+
+        $existingNames = $masterNames->isNotEmpty()
+            ? $masterNames
+            : StudentExtracurricular::query()
+                ->select('name')
+                ->distinct()
+                ->orderBy('name')
+                ->pluck('name');
 
         $selectedPeriod = $this->selectedPeriodId ? ReportPeriod::find($this->selectedPeriodId) : null;
         $students = $selectedClassroom
@@ -186,6 +198,7 @@ class ExtracurricularManager extends Component
             'selectedClassroom' => $selectedClassroom,
             'students' => $students,
             'existingNames' => $existingNames,
+            'hasMasterExtracurriculars' => $masterNames->isNotEmpty(),
         ]);
     }
 }

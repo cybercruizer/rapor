@@ -32,8 +32,17 @@
             @forelse($extracurriculars as $index => $ekskul)
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                     <div class="md:col-span-4">
-                        <input type="text" wire:model="extracurriculars.{{ $index }}.name" placeholder="Nama Ekskul (mis. Pramuka)"
-                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @if($masterExtracurriculars->isNotEmpty())
+                            <select wire:model="extracurriculars.{{ $index }}.name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                                <option value="">-- Pilih Ekskul --</option>
+                                @foreach($masterExtracurriculars as $ekskulOption)
+                                    <option value="{{ $ekskulOption }}">{{ $ekskulOption }}</option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input type="text" wire:model="extracurriculars.{{ $index }}.name" placeholder="Nama Ekskul (mis. Pramuka)"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @endif
                     </div>
                     <div class="md:col-span-7">
                         <input type="text" wire:model="extracurriculars.{{ $index }}.description" placeholder="Keterangan capaian..."

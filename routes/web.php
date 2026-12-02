@@ -3,6 +3,7 @@
 use App\Http\Controllers\ReportPrintController;
 use App\Livewire\Admin\AcademicYearManager;
 use App\Livewire\Admin\ClassroomManager;
+use App\Livewire\Admin\ExtracurricularMasterManager;
 use App\Livewire\Admin\GradeLevelCurriculum;
 use App\Livewire\Admin\MajorManager;
 use App\Livewire\Admin\PromotionManager;
@@ -18,6 +19,7 @@ use App\Livewire\Extracurricular\ExtracurricularManager;
 use App\Livewire\Homeroom\HomeroomGradeUpload;
 use App\Livewire\Homeroom\StudentNonAcademicForm;
 use App\Livewire\Homeroom\StudentReportList;
+use App\Livewire\Profile\ProfileEditor;
 use App\Livewire\Teacher\GradeUploadManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,6 +41,7 @@ Route::middleware('auth')->group(function (): void {
     })->name('logout');
 
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/profil', ProfileEditor::class)->name('profile');
 
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function (): void {
         Route::get('/profil-sekolah', SchoolProfileManager::class)->name('school-profile');
@@ -50,6 +53,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/kelas', ClassroomManager::class)->name('classrooms');
         Route::get('/mapel', SubjectManager::class)->name('subjects');
         Route::get('/kurikulum-tingkat', GradeLevelCurriculum::class)->name('curriculum');
+        Route::get('/ekstrakurikuler', ExtracurricularMasterManager::class)->name('extracurriculars');
         Route::get('/penugasan-guru', TeachingAssignmentManager::class)->name('assignments');
         Route::get('/kenaikan-kelas', PromotionManager::class)->name('promotions');
     });

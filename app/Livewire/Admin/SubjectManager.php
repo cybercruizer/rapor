@@ -18,6 +18,8 @@ class SubjectManager extends Component
 {
     use WithFileUploads;
 
+    public bool $showFormModal = false;
+
     public $excelFile = null;
 
     public ?int $createdCount = null;
@@ -39,6 +41,18 @@ class SubjectManager extends Component
 
     public string $competency_summary = '';
 
+    public function openCreateModal(): void
+    {
+        $this->resetForm();
+        $this->showFormModal = true;
+    }
+
+    public function closeModal(): void
+    {
+        $this->resetForm();
+        $this->showFormModal = false;
+    }
+
     public function edit(int $id): void
     {
         $subject = Subject::findOrFail($id);
@@ -47,6 +61,7 @@ class SubjectManager extends Component
         $this->name = $subject->name;
         $this->group_name = $subject->group_name;
         $this->competency_summary = $subject->competency_summary ?? '';
+        $this->showFormModal = true;
     }
 
     public function resetForm(): void
@@ -73,6 +88,7 @@ class SubjectManager extends Component
         }
 
         $this->resetForm();
+        $this->showFormModal = false;
     }
 
     public function delete(int $id): void

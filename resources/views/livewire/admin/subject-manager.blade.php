@@ -1,7 +1,13 @@
 <div class="space-y-6">
-    <div>
-        <h1 class="text-2xl font-bold text-slate-900">Master Mata Pelajaran</h1>
-        <p class="text-sm text-slate-500 mt-1">Kelola daftar mata pelajaran SMK beserta kelompok dan ringkasan capaian kompetensi.</p>
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Master Mata Pelajaran</h1>
+            <p class="text-sm text-slate-500 mt-1">Kelola daftar mata pelajaran SMK beserta kelompok dan ringkasan capaian kompetensi.</p>
+        </div>
+        <button type="button" wire:click="openCreateModal"
+            class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800 whitespace-nowrap">
+            + Tambah Mapel
+        </button>
     </div>
 
     @if(session('status'))
@@ -55,41 +61,52 @@
         @endif
     </div>
 
-    <form wire:submit="save" class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Kode Mapel *</label>
-                <input type="text" wire:model="code" placeholder="MTK" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                @error('code') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Nama Mata Pelajaran *</label>
-                <input type="text" wire:model="name" placeholder="Matematika" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                @error('name') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Kelompok di Rapor *</label>
-                <select wire:model="group_name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    <option value="A. Mata Pelajaran Umum">A. Mata Pelajaran Umum</option>
-                    <option value="B. Mata Pelajaran Kejuruan">B. Mata Pelajaran Kejuruan</option>
-                    <option value="C. Mata Pelajaran Pilihan">C. Mata Pelajaran Pilihan</option>
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="block text-xs font-medium text-slate-700 mb-1">Template Ringkasan Kompetensi</label>
-                <input type="text" wire:model="competency_summary" placeholder="memahami konsep dan menerapkan keterampilan..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            </div>
-        </div>
+    @if($showFormModal)
+        <div wire:click.self="closeModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl">
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-base font-bold text-slate-900">
+                        {{ $editingId ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran Baru' }}
+                    </h2>
+                    <button type="button" wire:click="closeModal" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+                </div>
 
-        <div class="flex justify-end gap-2">
-            @if($editingId)
-                <button type="button" wire:click="resetForm" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">Batal</button>
-            @endif
-            <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
-                {{ $editingId ? 'Simpan Perubahan' : '+ Tambah Mapel' }}
-            </button>
+                <form wire:submit="save" class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kode Mapel *</label>
+                            <input type="text" wire:model="code" placeholder="MTK" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @error('code') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Nama Mata Pelajaran *</label>
+                            <input type="text" wire:model="name" placeholder="Matematika" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @error('name') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Kelompok di Rapor *</label>
+                            <select wire:model="group_name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                                <option value="A. Mata Pelajaran Umum">A. Mata Pelajaran Umum</option>
+                                <option value="B. Mata Pelajaran Kejuruan">B. Mata Pelajaran Kejuruan</option>
+                                <option value="C. Mata Pelajaran Pilihan">C. Mata Pelajaran Pilihan</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Template Ringkasan Kompetensi</label>
+                            <input type="text" wire:model="competency_summary" placeholder="memahami konsep dan menerapkan keterampilan..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                        <button type="button" wire:click="closeModal" class="px-4 py-2 rounded-lg border border-slate-300 text-sm hover:bg-slate-50">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+                            {{ $editingId ? 'Simpan Perubahan' : 'Simpan Mapel' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
-    </form>
+    @endif
 
     <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
         <table class="w-full text-sm text-left">

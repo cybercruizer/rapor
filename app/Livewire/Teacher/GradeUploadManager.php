@@ -28,6 +28,10 @@ class GradeUploadManager extends Component
 
     public $excelFile = null;
 
+    public bool $showConfirmImportModal = false;
+
+    public string $confirmFileName = '';
+
     public ?int $importedCount = null;
 
     public ?int $skippedCount = null;
@@ -74,6 +78,30 @@ class GradeUploadManager extends Component
         );
     }
 
+    public function confirmImport(): void
+    {
+        $this->validate([
+            'selectedAssignmentId' => ['required', 'integer'],
+            'selectedPeriodId' => ['required', 'integer'],
+            'excelFile' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ]);
+
+        if (! $this->resolveSelectedAssignment() || ! $this->resolveSelectedPeriod()) {
+            session()->flash('error', 'Penugasan atau periode rapor tidak valid.');
+
+            return;
+        }
+
+        $this->confirmFileName = $this->excelFile->getClientOriginalName();
+        $this->showConfirmImportModal = true;
+    }
+
+    public function cancelImport(): void
+    {
+        $this->showConfirmImportModal = false;
+        $this->confirmFileName = '';
+    }
+
     public function importGrades(): void
     {
         $this->validate([
@@ -86,6 +114,7 @@ class GradeUploadManager extends Component
         $period = $this->resolveSelectedPeriod();
 
         if (! $assignment || ! $period) {
+            $this->showConfirmImportModal = false;
             session()->flash('error', 'Penugasan atau periode rapor tidak valid.');
 
             return;
@@ -103,6 +132,8 @@ class GradeUploadManager extends Component
         $this->importedCount = $import->importedCount;
         $this->skippedCount = $import->skippedCount;
         $this->importErrors = $import->errors;
+        $this->showConfirmImportModal = false;
+        $this->confirmFileName = '';
         $this->reset('excelFile');
 
         session()->flash('status', "Proses import selesai: {$import->importedCount} nilai disimpan.");

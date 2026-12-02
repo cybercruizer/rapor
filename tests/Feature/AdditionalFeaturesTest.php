@@ -597,4 +597,243 @@ class AdditionalFeaturesTest extends TestCase
             'major_id' => $major->id,
         ]);
     }
+
+    public function test_teacher_can_update_own_profile_name_and_identity_number(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+
+        $this->actingAs($teacher)
+            ->get(route('profile'))
+            ->assertOk();
+
+        Livewire::actingAs($teacher)
+            ->test(\App\Livewire\Profile\ProfileEditor::class)
+            ->set('name', 'Arif Santoso, M.Pd.')
+            ->set('identity_type', 'NBM')
+            ->set('nip', '1099887')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $teacher->refresh();
+        $this->assertSame('Arif Santoso, M.Pd.', $teacher->name);
+        $this->assertSame('NBM', $teacher->identity_type);
+        $this->assertSame('1099887', $teacher->nip);
+    }
+
+    public function test_mutation_manager_uses_modal_for_create_and_edit(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $student = Student::create(['nis' => '9501', 'name' => 'Murid Mutasi Modal']);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\StudentMutationManager::class)
+            ->assertSet('showFormModal', false)
+            ->call('openCreateModal')
+            ->assertSet('showFormModal', true)
+            ->set('student_id', $student->id)
+            ->set('mutation_type', Student::STATUS_MUTASI)
+            ->set('mutation_date', '2026-10-15')
+            ->set('destination_school', 'SMK Awal')
+            ->call('recordMutation')
+            ->assertSet('showFormModal', false);
+
+        $mutation = \App\Models\StudentMutation::where('student_id', $student->id)->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\StudentMutationManager::class)
+            ->call('edit', $mutation->id)
+            ->assertSet('showFormModal', true)
+            ->set('destination_school', 'SMK Revisi')
+            ->call('recordMutation')
+            ->assertSet('showFormModal', false);
+
+        $this->assertSame('SMK Revisi', $mutation->fresh()->destination_school);
+    }
+
+    public function test_grade_upload_shows_confirmation_warning_with_filename_subject_and_classroom(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $subject = \App\Models\Subject::create(['code' => 'PKN2', 'name' => 'PKn']);
+
+        \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $subject->id,
+            'sort_order' => 1,
+        ]);
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student = Student::create(['nis' => '9502', 'name' => 'Murid PKn']);
+        $classroom->students()->attach($student->id, ['academic_year_id' => $year->id]);
+
+        $assignment = \App\Models\TeachingAssignment::create([
+            'academic_year_id' => $year->id,
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $teacher->id,
+        ]);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['nis', 'nama', 'nilai'],
+            ['9502', 'Murid PKn', 90],
+        ]);
+        $tempPath = tempnam(sys_get_temp_dir(), 'confirm_grade_').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($tempPath);
+
+        $upload = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'nilai-pkn-x.xlsx',
+            (string) file_get_contents($tempPath)
+        );
+        @unlink($tempPath);
+
+        Livewire::actingAs($teacher)
+            ->test(\App\Livewire\Teacher\GradeUploadManager::class)
+            ->set('selectedAssignmentId', $assignment->id)
+            ->set('selectedPeriodId', $period->id)
+            ->set('excelFile', $upload)
+            ->call('confirmImport')
+            ->assertSet('showConfirmImportModal', true)
+            ->assertSet('confirmFileName', 'nilai-pkn-x.xlsx')
+            ->assertSee('nilai-pkn-x.xlsx')
+            ->assertSee('PKn')
+            ->assertSee('X TKJ 1')
+            ->call('importGrades')
+            ->assertSet('showConfirmImportModal', false);
+
+        $this->assertDatabaseHas('grades', [
+            'student_id' => $student->id,
+            'subject_id' => $subject->id,
+            'score' => 90,
+        ]);
+    }
+
+    public function test_admin_can_manage_extracurriculars_per_academic_year_for_selection(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\ExtracurricularMasterManager::class)
+            ->set('selectedYearId', $year->id)
+            ->call('openCreateModal')
+            ->set('name', 'Robotik Club')
+            ->set('description', 'Ekskul robotika SMK')
+            ->set('is_active', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\ExtracurricularMasterManager::class)
+            ->set('selectedYearId', $year->id)
+            ->call('openCreateModal')
+            ->set('name', 'Nonaktif Club')
+            ->set('is_active', false)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('extracurriculars', [
+            'academic_year_id' => $year->id,
+            'name' => 'Robotik Club',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($teacher)
+            ->test(ExtracurricularManager::class)
+            ->assertSee('Robotik Club')
+            ->assertDontSee('Nonaktif Club');
+    }
+
+    public function test_subject_manager_uses_modal_with_overlay_for_create_and_edit(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\SubjectManager::class)
+            ->assertSet('showFormModal', false)
+            ->call('openCreateModal')
+            ->assertSet('showFormModal', true)
+            ->set('code', 'IOT')
+            ->set('name', 'Internet of Things')
+            ->call('save')
+            ->assertSet('showFormModal', false);
+
+        $subject = \App\Models\Subject::where('code', 'IOT')->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\SubjectManager::class)
+            ->call('edit', $subject->id)
+            ->assertSet('showFormModal', true)
+            ->set('name', 'IoT Terapan')
+            ->call('save')
+            ->assertSet('showFormModal', false);
+
+        $this->assertSame('IoT Terapan', $subject->fresh()->name);
+    }
+
+    public function test_dashboard_displays_classroom_and_subject_average_charts_for_admin_and_teacher(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $subject = \App\Models\Subject::firstOrFail();
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student1 = Student::create(['nis' => '9801', 'name' => 'Murid Chart 1']);
+        $student2 = Student::create(['nis' => '9802', 'name' => 'Murid Chart 2']);
+        $classroom->students()->attach([$student1->id, $student2->id], ['academic_year_id' => $year->id]);
+
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'student_id' => $student1->id,
+            'score' => 80,
+            'uploaded_by' => $teacher->id,
+        ]);
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'student_id' => $student2->id,
+            'score' => 90,
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Dashboard::class)
+            ->assertSee('Rata-rata Nilai Kelas')
+            ->assertSee('Rata-rata Nilai per Mata Pelajaran')
+            ->assertSee('X TKJ 1')
+            ->assertSee($subject->name)
+            ->assertSee('85.0');
+
+        Livewire::actingAs($teacher)
+            ->test(\App\Livewire\Dashboard::class)
+            ->assertSee('Rata-rata Nilai Kelas')
+            ->assertSee('Rata-rata Nilai per Mata Pelajaran')
+            ->assertSee('X TKJ 1')
+            ->assertSee($subject->name)
+            ->assertSee('85.0');
+    }
 }

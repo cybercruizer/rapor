@@ -30,14 +30,16 @@
             </select>
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Nama Ekstrakurikuler</label>
-            <input type="text" list="ekskul-list" wire:model.live.debounce.300ms="extracurricularName" placeholder="Contoh: Pramuka"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <datalist id="ekskul-list">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Jenis Ekstrakurikuler</label>
+            <select wire:model.live="extracurricularName" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="">-- Pilih Ekstrakurikuler --</option>
                 @foreach($existingNames as $ekskulName)
-                    <option value="{{ $ekskulName }}"></option>
+                    <option value="{{ $ekskulName }}">{{ $ekskulName }}</option>
                 @endforeach
-            </datalist>
+            </select>
+            @unless($hasMasterExtracurriculars)
+                <span class="text-[11px] text-amber-700">Admin belum menambahkan daftar ekstrakurikuler untuk tahun ajaran aktif.</span>
+            @endunless
             @error('extracurricularName') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
         </div>
     </div>

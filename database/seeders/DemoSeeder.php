@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\Extracurricular;
 use App\Models\Grade;
 use App\Models\GradeLevelSubject;
 use App\Models\Major;
@@ -99,6 +100,20 @@ class DemoSeeder extends Seeder
         }
 
         $activeYear = AcademicYear::active();
+
+        foreach (['Pramuka', 'Paskibra', 'PMR', 'Futsal', 'Seni Musik', 'Rohis'] as $ekskulName) {
+            Extracurricular::query()->updateOrCreate(
+                [
+                    'academic_year_id' => $activeYear->id,
+                    'name' => $ekskulName,
+                ],
+                [
+                    'description' => "Kegiatan ekstrakurikuler {$ekskulName}",
+                    'is_active' => true,
+                ]
+            );
+        }
+
         $subjects = Subject::all()->keyBy('code');
 
         // Kurikulum dinamis per tingkat
