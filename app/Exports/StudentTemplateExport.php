@@ -18,6 +18,7 @@ class StudentTemplateExport implements FromArray
                 'Orang Tua', '', '', '', '', '',
                 'Wali', '', '', '',
                 'No. Seri Raport', 'NIS / NISN', 'Tmpt ttl', '', '', '',
+                '',
             ],
             [
                 'NO', 'NAMA', 'NIS', 'NISN', 'Laki-laki/Perempuan', 'Tmp. Lahir', 'Tgl Lahir',
@@ -25,6 +26,7 @@ class StudentTemplateExport implements FromArray
                 'Di kls.', 'Tanggal', 'Nama Ayah', 'Nama Ibu', 'Alamat', 'Telepon',
                 'Kerja Ayah', 'Kerja Ibu', 'Nama Wali', 'Alamat Wali', 'Pekerjaan Wali',
                 'No. Telp', 'Boleh dikosongi', '', '', 'TAHUN IJAZAH', 'NO IJAZAH', 'ASAL SEKOLAH',
+                'Rombel',
             ],
         ];
     }

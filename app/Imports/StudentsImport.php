@@ -2,9 +2,12 @@
 
 namespace App\Imports;
 
+use App\Models\AcademicYear;
+use App\Models\Classroom;
 use App\Models\Student;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
@@ -44,6 +47,14 @@ class StudentsImport implements ToCollection
             return;
         }
 
+        $activeYear = AcademicYear::active();
+        $classrooms = $activeYear
+            ? Classroom::query()
+                ->where('academic_year_id', $activeYear->id)
+                ->get()
+                ->keyBy(fn (Classroom $classroom) => strtolower($classroom->name))
+            : collect();
+
         foreach ($rows->slice($headerIndex + 1) as $index => $row) {
             $rowNumber = $index + 1;
             $name = $this->clean($row[1] ?? null); // B: NAMA
@@ -65,6 +76,25 @@ class StudentsImport implements ToCollection
                 $this->skippedCount++;
 
                 continue;
+            }
+
+            $classroomName = $this->clean($row[31] ?? null); // AF: Rombel
+            $classroom = null;
+            if ($classroomName !== null) {
+                if (! $activeYear) {
+                    $this->errors[] = "Baris {$rowNumber}: Tidak ada tahun ajaran aktif untuk penempatan rombel.";
+                    $this->skippedCount++;
+
+                    continue;
+                }
+
+                $classroom = $classrooms->get(strtolower($classroomName));
+                if (! $classroom) {
+                    $this->errors[] = "Baris {$rowNumber}: Rombel '{$classroomName}' tidak ditemukan pada tahun ajaran aktif.";
+                    $this->skippedCount++;
+
+                    continue;
+                }
             }
 
             $nisn = $this->clean($row[3] ?? null); // D: NISN
@@ -113,7 +143,23 @@ class StudentsImport implements ToCollection
                 'diploma_number' => $this->clean($row[29] ?? null),                // AD
             ];
 
-            Student::updateOrCreate(['nis' => $nis], $payload);
+            DB::transaction(function () use ($nis, $payload, $classroom, $activeYear): void {
+                $student = Student::updateOrCreate(['nis' => $nis], $payload);
+
+                if ($classroom && $activeYear) {
+                    DB::table('classroom_student')->updateOrInsert(
+                        [
+                            'academic_year_id' => $activeYear->id,
+                            'student_id' => $student->id,
+                        ],
+                        [
+                            'classroom_id' => $classroom->id,
+                            'updated_at' => now(),
+                            'created_at' => now(),
+                        ]
+                    );
+                }
+            });
 
             if ($existingStudent) {
                 $this->updatedCount++;
