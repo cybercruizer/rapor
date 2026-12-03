@@ -44,17 +44,17 @@ class DatabaseSeeder extends Seeder
         SchoolProfile::query()->firstOrCreate(
             ['npsn' => '20000001'],
             [
-                'name' => 'SMK CONTOH NUSANTARA',
-                'address' => 'Jalan Pendidikan No. 1',
-                'postal_code' => '12345',
-                'village' => 'Desa Contoh',
-                'district' => 'Kecamatan Contoh',
-                'city' => 'Kota Contoh',
-                'province' => 'Provinsi Contoh',
-                'website' => 'https://smkcontoh.sch.id',
-                'email' => 'sekolah@smkcontoh.sch.id',
-                'principal_name' => 'Ratna Pertiwi, M.Pd',
-                'principal_nip' => '197503152000032001',
+                'name' => 'SMK MUHAMMADIYAH MUNGKID',
+                'address' => 'Jl. Pemandian Blabak',
+                'postal_code' => '56512',
+                'village' => 'Mungkid',
+                'district' => 'Mungkid',
+                'city' => 'Kab. Magelang',
+                'province' => 'Jawa Tengah',
+                'website' => 'https://smkmuhmungkid.sch.id',
+                'email' => 'smkmuhmungkid@gmail.com',
+                'principal_name' => 'Marzuni, M.Pd',
+                'principal_nip' => '1017472',
             ]
         );
 
@@ -99,7 +99,7 @@ class DatabaseSeeder extends Seeder
                 ],
                 [
                     'is_active' => $period['is_active'],
-                    'report_place' => 'Kota Contoh',
+                    'report_place' => 'Magelang',
                     'report_date' => $period['report_date'],
                 ]
             );
