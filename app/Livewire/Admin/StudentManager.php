@@ -313,7 +313,7 @@ class StudentManager extends Component
         $students = Student::query()
             ->with([
                 'classrooms' => fn ($q) => $q
-                    ->when($activeYear, fn ($cq) => $cq->wherePivot('academic_year_id', $activeYear->id))
+                    ->when($activeYear, fn ($cq) => $cq->where('classroom_student.academic_year_id', $activeYear->id))
                     ->with('major'),
             ])
             ->when($this->statusFilter !== '', fn ($q) => $q->where('status', $this->statusFilter))

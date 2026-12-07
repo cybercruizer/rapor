@@ -89,6 +89,19 @@ class StudentImportTest extends TestCase
             ->assertFileDownloaded('template-data-murid.xlsx');
     }
 
+    public function test_student_manager_lists_students_without_classroom_assignment(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        Student::create([
+            'nis' => 'NIS-UNASSIGNED',
+            'name' => 'Murid Belum Ditempatkan',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(StudentManager::class)
+            ->assertSee('Murid Belum Ditempatkan');
+    }
+
     public function test_student_import_assigns_roster_and_skips_unknown_roster(): void
     {
         $academicYear = AcademicYear::query()->where('is_active', true)->firstOrFail();
