@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Exports\TeacherTemplateExport;
 use App\Imports\TeachersImport;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -93,7 +94,7 @@ class TeacherManager extends Component
         }
 
         if ($this->editingId) {
-            User::whereKey($this->editingId)->update($payload);
+            User::findOrFail($this->editingId)->update($payload);
             session()->flash('status', 'Data pengguna berhasil diperbarui.');
         } else {
             User::create($payload);
@@ -101,6 +102,39 @@ class TeacherManager extends Component
         }
 
         $this->resetForm();
+    }
+
+    public function toggleActive(int $id): void
+    {
+        if ($id === (int) Auth::id()) {
+            session()->flash('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
+
+            return;
+        }
+
+        $user = User::findOrFail($id);
+        $user->update(['is_active' => ! $user->is_active]);
+
+        $statusText = $user->is_active ? 'diaktifkan kembali' : 'dinonaktifkan';
+        session()->flash('status', "Akun {$user->name} berhasil {$statusText}.");
+    }
+
+    public function delete(int $id): void
+    {
+        if ($id === (int) Auth::id()) {
+            session()->flash('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+
+            return;
+        }
+
+        $user = User::findOrFail($id);
+        $user->delete();
+
+        if ($this->editingId === $id) {
+            $this->resetForm();
+        }
+
+        session()->flash('status', "Akun {$user->name} berhasil dihapus.");
     }
 
     public function downloadTemplate()

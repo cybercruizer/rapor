@@ -23,6 +23,8 @@ class StudentsImport implements ToCollection
     /** @var array<int, string> */
     public array $errors = [];
 
+    private const UPSERT_CHUNK_SIZE = 200;
+
     private const INDONESIAN_MONTHS = [
         'januari' => 1,
         'februari' => 2,
@@ -47,13 +49,28 @@ class StudentsImport implements ToCollection
             return;
         }
 
-        $activeYear = AcademicYear::active();
-        $classrooms = $activeYear
-            ? Classroom::query()
-                ->where('academic_year_id', $activeYear->id)
-                ->get()
-                ->keyBy(fn (Classroom $classroom) => strtolower($classroom->name))
+        DB::connection()->disableQueryLog();
+
+        $headerRow = $rows->get($headerIndex);
+        $rombelColumnIndex = $this->detectRombelColumnIndex($headerRow);
+        $activeYear = $rombelColumnIndex !== null ? AcademicYear::active() : null;
+        $classroomsByName = ($rombelColumnIndex !== null && $activeYear)
+            ? Classroom::where('academic_year_id', $activeYear->id)
+                ->get(['id', 'name'])
+                ->keyBy(fn (Classroom $c) => strtoupper(trim($c->name)))
             : collect();
+
+        $existingStudents = Student::query()->get(['id', 'nis', 'nisn']);
+        $existingByNis = $existingStudents->pluck('id', 'nis')->all();
+        $existingNisnToNis = $existingStudents
+            ->filter(fn (Student $s) => $s->nisn !== null && $s->nisn !== '')
+            ->pluck('nis', 'nisn')
+            ->all();
+
+        $now = now()->toDateTimeString();
+        $upsertBuffer = [];
+        $rombelAssignments = [];
+        $seenNis = [];
 
         foreach ($rows->slice($headerIndex + 1) as $index => $row) {
             $rowNumber = $index + 1;
@@ -78,44 +95,36 @@ class StudentsImport implements ToCollection
                 continue;
             }
 
-            $classroomName = $this->clean($row[31] ?? null); // AF: Rombel
-            $classroom = null;
-            if ($classroomName !== null) {
-                if (! $activeYear) {
-                    $this->errors[] = "Baris {$rowNumber}: Tidak ada tahun ajaran aktif untuk penempatan rombel.";
-                    $this->skippedCount++;
-
-                    continue;
-                }
-
-                $classroom = $classrooms->get(strtolower($classroomName));
-                if (! $classroom) {
-                    $this->errors[] = "Baris {$rowNumber}: Rombel '{$classroomName}' tidak ditemukan pada tahun ajaran aktif.";
-                    $this->skippedCount++;
-
-                    continue;
-                }
-            }
-
             $nisn = $this->clean($row[3] ?? null); // D: NISN
-            $existingStudent = Student::where('nis', $nis)->first();
-
             if ($nisn !== null) {
-                $nisnConflict = Student::where('nisn', $nisn)
-                    ->when($existingStudent, fn ($q) => $q->where('id', '!=', $existingStudent->id))
-                    ->exists();
-
-                if ($nisnConflict) {
+                $ownerNis = $existingNisnToNis[$nisn] ?? null;
+                if ($ownerNis !== null && $ownerNis !== $nis) {
                     $this->errors[] = "Baris {$rowNumber}: NISN '{$nisn}' sudah digunakan oleh murid lain.";
                     $this->skippedCount++;
 
                     continue;
                 }
+                $existingNisnToNis[$nisn] = $nis;
             }
 
             $previousSchool = $this->clean($row[12] ?? null) ?? $this->clean($row[30] ?? null); // M or AE
 
-            $payload = [
+            if ($rombelColumnIndex !== null) {
+                $rombelName = $this->clean($row[$rombelColumnIndex] ?? null);
+                if ($rombelName !== null) {
+                    $classroom = $classroomsByName->get(strtoupper($rombelName));
+                    if (! $classroom) {
+                        $this->errors[] = "Baris {$rowNumber}: Rombel '{$rombelName}' tidak ditemukan.";
+                        $this->skippedCount++;
+
+                        continue;
+                    }
+                    $rombelAssignments[$nis] = $classroom->id;
+                }
+            }
+
+            $upsertBuffer[$nis] = [
+                'nis' => $nis,
                 'nisn' => $nisn,
                 'name' => $name,
                 'gender' => $this->normalizeGender($this->clean($row[4] ?? null)), // E
@@ -141,32 +150,81 @@ class StudentsImport implements ToCollection
                 'guardian_phone' => $this->clean($row[24] ?? null),                // Y
                 'diploma_year' => $this->clean($row[28] ?? null),                  // AC
                 'diploma_number' => $this->clean($row[29] ?? null),                // AD
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
 
-            DB::transaction(function () use ($nis, $payload, $classroom, $activeYear): void {
-                $student = Student::updateOrCreate(['nis' => $nis], $payload);
-
-                if ($classroom && $activeYear) {
-                    DB::table('classroom_student')->updateOrInsert(
-                        [
-                            'academic_year_id' => $activeYear->id,
-                            'student_id' => $student->id,
-                        ],
-                        [
-                            'classroom_id' => $classroom->id,
-                            'updated_at' => now(),
-                            'created_at' => now(),
-                        ]
-                    );
+            if (! isset($seenNis[$nis])) {
+                if (isset($existingByNis[$nis])) {
+                    $this->updatedCount++;
+                } else {
+                    $this->createdCount++;
                 }
-            });
-
-            if ($existingStudent) {
-                $this->updatedCount++;
-            } else {
-                $this->createdCount++;
+                $seenNis[$nis] = true;
             }
         }
+
+        if ($upsertBuffer === []) {
+            return;
+        }
+
+        $updateColumns = [
+            'nisn', 'name', 'gender', 'birth_place', 'birth_date', 'religion',
+            'family_status', 'child_order', 'address', 'phone', 'previous_school',
+            'accepted_class', 'accepted_date', 'father_name', 'mother_name',
+            'parent_street', 'parent_phone', 'father_job', 'mother_job',
+            'guardian_name', 'guardian_address', 'guardian_job', 'guardian_phone',
+            'diploma_year', 'diploma_number', 'updated_at',
+        ];
+
+        DB::transaction(function () use ($upsertBuffer, $updateColumns, $rombelAssignments, $activeYear, $now): void {
+            foreach (array_chunk(array_values($upsertBuffer), self::UPSERT_CHUNK_SIZE) as $chunk) {
+                Student::upsert($chunk, ['nis'], $updateColumns);
+            }
+
+            if ($rombelAssignments !== [] && $activeYear) {
+                $studentIdsByNis = Student::whereIn('nis', array_keys($rombelAssignments))
+                    ->pluck('id', 'nis');
+
+                $enrollmentRows = [];
+                foreach ($rombelAssignments as $nis => $classroomId) {
+                    $studentId = $studentIdsByNis->get($nis);
+                    if ($studentId) {
+                        $enrollmentRows[] = [
+                            'academic_year_id' => $activeYear->id,
+                            'classroom_id' => $classroomId,
+                            'student_id' => $studentId,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
+                    }
+                }
+
+                foreach (array_chunk($enrollmentRows, self::UPSERT_CHUNK_SIZE) as $chunk) {
+                    DB::table('classroom_student')->upsert(
+                        $chunk,
+                        ['academic_year_id', 'student_id'],
+                        ['classroom_id', 'updated_at']
+                    );
+                }
+            }
+        });
+    }
+
+    private function detectRombelColumnIndex(mixed $headerRow): ?int
+    {
+        if (! is_iterable($headerRow)) {
+            return null;
+        }
+
+        foreach ($headerRow as $colIndex => $cell) {
+            $label = strtoupper(trim((string) $cell));
+            if (in_array($label, ['ROMBEL', 'KELAS'], true)) {
+                return (int) $colIndex;
+            }
+        }
+
+        return null;
     }
 
     private function detectHeaderRowIndex(Collection $rows): ?int

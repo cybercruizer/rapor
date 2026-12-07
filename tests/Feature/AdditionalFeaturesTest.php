@@ -836,4 +836,315 @@ class AdditionalFeaturesTest extends TestCase
             ->assertSee($subject->name)
             ->assertSee('85.0');
     }
+
+    public function test_teacher_manager_hashes_password_when_updating_existing_user(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\TeacherManager::class)
+            ->call('edit', $teacher->id)
+            ->set('password', 'RahasiaBaru2026!')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertTrue(\Illuminate\Support\Facades\Auth::attempt([
+            'email' => $teacher->email,
+            'password' => 'RahasiaBaru2026!',
+        ]));
+    }
+
+    public function test_legger_viewer_and_export_rank_students_and_enforce_homeroom_access(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $otherTeacher = User::create([
+            'name' => 'Guru Lain',
+            'email' => 'gurulain@smk.test',
+            'password' => 'password',
+            'is_admin' => false,
+            'is_active' => true,
+        ]);
+
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $school = SchoolProfile::firstOrFail();
+        $subject1 = \App\Models\Subject::where('code', 'MTK')->firstOrFail();
+        $subject2 = \App\Models\Subject::where('code', 'BIND')->firstOrFail();
+
+        \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $subject1->id,
+            'sort_order' => 1,
+        ]);
+        \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $subject2->id,
+            'sort_order' => 2,
+        ]);
+
+        $class1 = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+        $class2 = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 2',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $otherTeacher->id,
+        ]);
+
+        $s1 = Student::create(['nis' => '9901', 'name' => 'Murid Juara']);
+        $s2 = Student::create(['nis' => '9902', 'name' => 'Murid Kedua']);
+        $class1->students()->attach([$s1->id, $s2->id], ['academic_year_id' => $year->id]);
+
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $class1->id,
+            'subject_id' => $subject1->id,
+            'student_id' => $s1->id,
+            'score' => 95,
+            'uploaded_by' => $teacher->id,
+        ]);
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $class1->id,
+            'subject_id' => $subject2->id,
+            'student_id' => $s1->id,
+            'score' => 90,
+            'uploaded_by' => $teacher->id,
+        ]);
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $class1->id,
+            'subject_id' => $subject1->id,
+            'student_id' => $s2->id,
+            'score' => 80,
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        // Wali kelas hanya melihat kelasnya sendiri (X TKJ 1), tidak melihat X TKJ 2
+        Livewire::actingAs($teacher)
+            ->test(\App\Livewire\LeggerViewer::class)
+            ->assertSee('X TKJ 1')
+            ->assertDontSee('X TKJ 2')
+            ->assertSee('Murid Juara')
+            ->assertSee('185')
+            ->assertSee('92.50')
+            ->call('downloadExcel')
+            ->assertFileDownloaded();
+
+        // Admin dapat melihat semua kelas
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\LeggerViewer::class)
+            ->assertSee('X TKJ 1')
+            ->assertSee('X TKJ 2');
+
+        // Cek Tanggapan Orang Tua / Wali Murid pada rapor PDF
+        $raporHtml = view('pdf.rapor', [
+            'items' => collect([[
+                'student' => $s1,
+                'groupedSubjects' => collect(),
+                'grades' => collect(),
+                'report' => null,
+            ]]),
+            'classroom' => $class1,
+            'period' => $period,
+            'school' => $school,
+            'printPlace' => 'Kota Contoh',
+            'printDate' => '18 Desember 2026',
+        ])->render();
+
+        $this->assertStringContainsString('Tanggapan Orang Tua / Wali Murid', $raporHtml);
+    }
+
+    public function test_admin_can_toggle_active_and_delete_teacher_but_not_self(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\TeacherManager::class)
+            ->call('toggleActive', $admin->id)
+            ->call('delete', $admin->id);
+
+        $this->assertTrue($admin->fresh()->is_active);
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\TeacherManager::class)
+            ->call('toggleActive', $teacher->id);
+
+        $this->assertFalse($teacher->fresh()->is_active);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\TeacherManager::class)
+            ->call('delete', $teacher->id);
+
+        $this->assertDatabaseMissing('users', ['id' => $teacher->id]);
+    }
+
+    public function test_admin_can_download_classroom_template_and_import_classrooms_from_excel(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $major = \App\Models\Major::create(['code' => 'TKJ', 'name' => 'Teknik Komputer dan Jaringan']);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\ClassroomManager::class)
+            ->call('downloadTemplate')
+            ->assertFileDownloaded('template-data-kelas.xlsx');
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['nama_kelas', 'tingkat', 'kode_jurusan', 'fase', 'email_wali_kelas'],
+            ['X TKJ 1', '10', 'TKJ', 'E', $teacher->email],
+            ['XI TKJ 1', 'XI', 'TKJ', '', ''],
+        ]);
+        $tempPath = tempnam(sys_get_temp_dir(), 'classrooms_import_').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($tempPath);
+
+        $upload = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'kelas.xlsx',
+            (string) file_get_contents($tempPath)
+        );
+        @unlink($tempPath);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\ClassroomManager::class)
+            ->set('selectedYearId', $year->id)
+            ->set('excelFile', $upload)
+            ->call('importExcel')
+            ->assertSet('createdCount', 2)
+            ->assertSet('updatedCount', 0)
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('classrooms', [
+            'academic_year_id' => $year->id,
+            'name' => 'X TKJ 1',
+            'grade_level' => 10,
+            'major_id' => $major->id,
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $this->assertDatabaseHas('classrooms', [
+            'academic_year_id' => $year->id,
+            'name' => 'XI TKJ 1',
+            'grade_level' => 11,
+            'major_id' => $major->id,
+            'phase' => 'F',
+        ]);
+    }
+
+    public function test_grade_level_curriculum_can_reorder_subjects_via_drag_and_drop(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $sub1 = \App\Models\Subject::where('code', 'PAI')->firstOrFail();
+        $sub2 = \App\Models\Subject::where('code', 'MTK')->firstOrFail();
+        $sub3 = \App\Models\Subject::where('code', 'BIND')->firstOrFail();
+
+        $g1 = \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $sub1->id,
+            'sort_order' => 1,
+        ]);
+        $g2 = \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $sub2->id,
+            'sort_order' => 2,
+        ]);
+        $g3 = \App\Models\GradeLevelSubject::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'subject_id' => $sub3->id,
+            'sort_order' => 3,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\GradeLevelCurriculum::class)
+            ->call('reorderSubjects', [$g3->id, $g1->id, $g2->id])
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $g3->fresh()->sort_order);
+        $this->assertSame(2, $g1->fresh()->sort_order);
+        $this->assertSame(3, $g2->fresh()->sort_order);
+    }
+
+    public function test_bulk_students_and_grades_import_handle_large_datasets_efficiently(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $subject = \App\Models\Subject::firstOrFail();
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        // 1. Test bulk student import (550 students)
+        $studentRows = [
+            ['Data Murid'],
+            ['NO', 'NAMA', 'NIS', 'NISN', 'Laki-laki/Perempuan'],
+        ];
+        for ($i = 1; $i <= 550; $i++) {
+            $nis = 'BULK'.str_pad((string) $i, 4, '0', STR_PAD_LEFT);
+            $studentRows[] = [$i, "Murid Bulk {$i}", $nis, "0099{$i}", 'Laki-laki'];
+        }
+
+        $studentSpreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $studentSpreadsheet->getActiveSheet()->fromArray($studentRows);
+        $studentPath = tempnam(sys_get_temp_dir(), 'bulk_students_').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($studentSpreadsheet))->save($studentPath);
+
+        $studentsImport = new \App\Imports\StudentsImport();
+        \Maatwebsite\Excel\Facades\Excel::import($studentsImport, $studentPath);
+        @unlink($studentPath);
+
+        $this->assertSame(550, $studentsImport->createdCount);
+        $this->assertSame(550, Student::where('nis', 'like', 'BULK%')->count());
+
+        // Enroll all 550 students to classroom
+        $studentIds = Student::where('nis', 'like', 'BULK%')->pluck('id');
+        $attachData = $studentIds->mapWithKeys(fn ($id) => [$id => ['academic_year_id' => $year->id]])->all();
+        $classroom->students()->attach($attachData);
+
+        // 2. Test bulk grades import (550 rows -> crosses 500 chunk boundary)
+        $gradeRows = [['nis', 'nama', 'nilai']];
+        for ($i = 1; $i <= 550; $i++) {
+            $nis = 'BULK'.str_pad((string) $i, 4, '0', STR_PAD_LEFT);
+            $gradeRows[] = [$nis, "Murid Bulk {$i}", 80 + ($i % 20)];
+        }
+
+        $gradeSpreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $gradeSpreadsheet->getActiveSheet()->fromArray($gradeRows);
+        $gradePath = tempnam(sys_get_temp_dir(), 'bulk_grades_').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($gradeSpreadsheet))->save($gradePath);
+
+        $gradesImport = new \App\Imports\GradesImport($period, $classroom, $subject, $teacher->id);
+        \Maatwebsite\Excel\Facades\Excel::import($gradesImport, $gradePath);
+        @unlink($gradePath);
+
+        $this->assertSame(550, $gradesImport->importedCount);
+        $this->assertSame(0, $gradesImport->skippedCount);
+        $this->assertSame(550, \App\Models\Grade::where('classroom_id', $classroom->id)->count());
+    }
 }

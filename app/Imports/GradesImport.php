@@ -8,10 +8,12 @@ use App\Models\ReportPeriod;
 use App\Models\Student;
 use App\Models\Subject;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
-class GradesImport implements ToCollection, WithHeadingRow
+class GradesImport implements ToCollection, WithHeadingRow, WithChunkReading
 {
     public int $importedCount = 0;
 
@@ -20,6 +22,13 @@ class GradesImport implements ToCollection, WithHeadingRow
     /** @var array<int, string> */
     public array $errors = [];
 
+    private const UPSERT_CHUNK_SIZE = 250;
+
+    /** @var Collection<string, Student>|null */
+    private ?Collection $enrolledStudents = null;
+
+    private int $processedRows = 0;
+
     public function __construct(
         private readonly ReportPeriod $period,
         private readonly Classroom $classroom,
@@ -27,14 +36,27 @@ class GradesImport implements ToCollection, WithHeadingRow
         private readonly int $uploadedBy,
     ) {}
 
+    public function chunkSize(): int
+    {
+        return 500;
+    }
+
     public function collection(Collection $rows): void
     {
-        $enrolledStudents = $this->classroom->students()
-            ->get(['students.id', 'students.nis', 'students.name'])
-            ->keyBy(fn (Student $student) => trim((string) $student->nis));
+        DB::connection()->disableQueryLog();
 
-        foreach ($rows as $index => $row) {
-            $rowNumber = $index + 2; // Heading is row 1
+        if ($this->enrolledStudents === null) {
+            $this->enrolledStudents = $this->classroom->students()
+                ->get(['students.id', 'students.nis', 'students.name'])
+                ->keyBy(fn (Student $student) => trim((string) $student->nis));
+        }
+
+        $now = now()->toDateTimeString();
+        $upsertBuffer = [];
+
+        foreach ($rows as $row) {
+            $this->processedRows++;
+            $rowNumber = $this->processedRows + 1; // Heading is row 1
             $nis = trim((string) ($row['nis'] ?? ''));
             $rawScore = $row['nilai'] ?? null;
 
@@ -50,7 +72,7 @@ class GradesImport implements ToCollection, WithHeadingRow
             }
 
             /** @var Student|null $student */
-            $student = $enrolledStudents->get($nis);
+            $student = $this->enrolledStudents->get($nis);
             if (! $student) {
                 $this->errors[] = "Baris {$rowNumber}: NIS '{$nis}' tidak terdaftar di kelas {$this->classroom->name}.";
                 $this->skippedCount++;
@@ -79,23 +101,35 @@ class GradesImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            Grade::updateOrCreate(
-                [
-                    'report_period_id' => $this->period->id,
-                    'classroom_id' => $this->classroom->id,
-                    'subject_id' => $this->subject->id,
-                    'student_id' => $student->id,
-                ],
-                [
-                    'academic_year_id' => $this->period->academic_year_id,
-                    'score' => round($score, 2),
-                    'competency_description' => $this->buildCompetencyDescription($score),
-                    'uploaded_by' => $this->uploadedBy,
-                ]
-            );
-
-            $this->importedCount++;
+            $upsertBuffer[$student->id] = [
+                'academic_year_id' => $this->period->academic_year_id,
+                'report_period_id' => $this->period->id,
+                'classroom_id' => $this->classroom->id,
+                'subject_id' => $this->subject->id,
+                'student_id' => $student->id,
+                'score' => round($score, 2),
+                'competency_description' => $this->buildCompetencyDescription($score),
+                'uploaded_by' => $this->uploadedBy,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
         }
+
+        if ($upsertBuffer === []) {
+            return;
+        }
+
+        $this->importedCount += count($upsertBuffer);
+
+        DB::transaction(function () use ($upsertBuffer): void {
+            foreach (array_chunk(array_values($upsertBuffer), self::UPSERT_CHUNK_SIZE) as $chunk) {
+                Grade::upsert(
+                    $chunk,
+                    ['report_period_id', 'classroom_id', 'subject_id', 'student_id'],
+                    ['academic_year_id', 'score', 'competency_description', 'uploaded_by', 'updated_at']
+                );
+            }
+        });
     }
 
     private function buildCompetencyDescription(float $score): string

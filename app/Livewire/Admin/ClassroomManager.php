@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Admin;
 
+use App\Exports\ClassroomTemplateExport;
+use App\Imports\ClassroomsImport;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Major;
@@ -11,11 +13,26 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
+use Maatwebsite\Excel\Facades\Excel;
 
 #[Layout('components.layouts.app')]
 #[Title('Kelas & Penempatan Murid - Admin')]
 class ClassroomManager extends Component
 {
+    use WithFileUploads;
+
+    public $excelFile = null;
+
+    public ?int $createdCount = null;
+
+    public ?int $updatedCount = null;
+
+    public ?int $skippedCount = null;
+
+    /** @var array<int, string> */
+    public array $importErrors = [];
+
     public bool $showFormModal = false;
 
     public ?int $editingId = null;
@@ -152,6 +169,33 @@ class ClassroomManager extends Component
             $this->managingClassroomId = null;
         }
         session()->flash('status', 'Kelas berhasil dihapus.');
+    }
+
+    public function downloadTemplate()
+    {
+        return Excel::download(new ClassroomTemplateExport(), 'template-data-kelas.xlsx');
+    }
+
+    public function importExcel(): void
+    {
+        $this->validate([
+            'selectedYearId' => ['required', 'exists:academic_years,id'],
+            'excelFile' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ]);
+
+        $import = new ClassroomsImport((int) $this->selectedYearId);
+        Excel::import($import, $this->excelFile->getRealPath());
+
+        $this->createdCount = $import->createdCount;
+        $this->updatedCount = $import->updatedCount;
+        $this->skippedCount = $import->skippedCount;
+        $this->importErrors = $import->errors;
+        $this->reset('excelFile');
+
+        session()->flash(
+            'status',
+            "Import kelas selesai: {$import->createdCount} baru, {$import->updatedCount} diperbarui."
+        );
     }
 
     public function render()

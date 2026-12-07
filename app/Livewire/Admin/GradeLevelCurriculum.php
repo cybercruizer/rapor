@@ -7,6 +7,7 @@ use App\Models\Grade;
 use App\Models\GradeLevelSubject;
 use App\Models\Major;
 use App\Models\Subject;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -110,6 +111,20 @@ class GradeLevelCurriculum extends Component
     public function updateOrder(int $id, int $order): void
     {
         GradeLevelSubject::whereKey($id)->update(['sort_order' => max(1, $order)]);
+    }
+
+    /**
+     * @param  array<int, int|string>  $orderedIds
+     */
+    public function reorderSubjects(array $orderedIds): void
+    {
+        DB::transaction(function () use ($orderedIds): void {
+            foreach (array_values($orderedIds) as $index => $id) {
+                GradeLevelSubject::whereKey((int) $id)->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        session()->flash('status', 'Urutan mata pelajaran berhasil diperbarui.');
     }
 
     public function render()

@@ -9,6 +9,11 @@
             {{ session('status') }}
         </div>
     @endif
+    @if(session('error'))
+        <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -142,8 +147,17 @@
                                 {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-right">
+                        <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
                             <button wire:click="edit({{ $user->id }})" class="text-xs font-medium text-blue-600 hover:underline">Edit</button>
+                            @if($user->id !== auth()->id())
+                                <button wire:click="toggleActive({{ $user->id }})" class="text-xs font-medium text-amber-700 hover:underline">
+                                    {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                </button>
+                                <button wire:click="delete({{ $user->id }})" wire:confirm="Hapus akun {{ $user->name }}?"
+                                    class="text-xs font-medium text-red-600 hover:underline">
+                                    Hapus
+                                </button>
+                            @endif
                         </td>
                     </tr>
                 @endforeach

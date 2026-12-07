@@ -34,7 +34,7 @@ class Phase1And2FoundationTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('school_profiles', [
-            'name' => 'SMK CONTOH NUSANTARA',
+            'name' => 'SMK MUHAMMADIYAH MUNGKID',
         ]);
 
         $academicYear = AcademicYear::active();

@@ -72,6 +72,9 @@
     </form>
 
     <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+        <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/60 text-xs text-slate-500">
+            Seret dan lepas (<em>drag &amp; drop</em>) baris mata pelajaran untuk mengubah urutan tampil di rapor.
+        </div>
         <table class="w-full text-sm text-left">
             <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
                 <tr>
@@ -83,13 +86,48 @@
                     <th class="px-4 py-3 text-right">Aksi</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody
+                class="divide-y divide-slate-100"
+                x-data="{
+                    draggingId: null,
+                    handleDrop(targetRow) {
+                        if (!this.draggingId || this.draggingId === targetRow.dataset.id) return;
+                        const tbody = targetRow.parentNode;
+                        const draggedRow = tbody.querySelector(`tr[data-id='${this.draggingId}']`);
+                        if (!draggedRow) return;
+                        const rows = Array.from(tbody.querySelectorAll('tr[data-id]'));
+                        const draggedIndex = rows.indexOf(draggedRow);
+                        const targetIndex = rows.indexOf(targetRow);
+                        if (draggedIndex < targetIndex) {
+                            targetRow.after(draggedRow);
+                        } else {
+                            targetRow.before(draggedRow);
+                        }
+                        const orderedIds = Array.from(tbody.querySelectorAll('tr[data-id]')).map(r => Number(r.dataset.id));
+                        this.draggingId = null;
+                        $wire.reorderSubjects(orderedIds);
+                    }
+                }"
+            >
                 @forelse($assignedSubjects as $item)
-                    <tr>
+                    <tr
+                        wire:key="curriculum-{{ $item->id }}"
+                        data-id="{{ $item->id }}"
+                        draggable="true"
+                        x-on:dragstart="draggingId = $el.dataset.id; $event.dataTransfer.effectAllowed = 'move';"
+                        x-on:dragover.prevent
+                        x-on:drop.prevent="handleDrop($el)"
+                        x-on:dragend="draggingId = null"
+                        :class="draggingId === '{{ $item->id }}' ? 'opacity-50 bg-blue-50' : 'hover:bg-slate-50'"
+                        class="cursor-move transition-colors"
+                    >
                         <td class="px-4 py-3">
-                            <input type="number" min="1" value="{{ $item->sort_order }}"
-                                wire:change="updateOrder({{ $item->id }}, $event.target.value)"
-                                class="w-16 rounded border border-slate-300 px-2 py-1 text-xs">
+                            <div class="inline-flex items-center gap-2 text-slate-500">
+                                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/>
+                                </svg>
+                                <span class="font-mono text-xs font-semibold text-slate-700">{{ $item->sort_order }}</span>
+                            </div>
                         </td>
                         <td class="px-4 py-3 font-mono text-xs">{{ $item->subject->code }}</td>
                         <td class="px-4 py-3 font-medium text-slate-900">
