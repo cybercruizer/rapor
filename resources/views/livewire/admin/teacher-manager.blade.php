@@ -119,8 +119,12 @@
         </div>
     </form>
 
-    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-        <table class="w-full text-sm text-left">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+        <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari nama, email, atau nomor identitas..."
+            class="w-full md:w-80 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
             <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
                 <tr>
                     <th class="px-4 py-3">Nama</th>
@@ -163,5 +167,10 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
+
+        <div>
+            {{ $users->links() }}
+        </div>
     </div>
 </div>

@@ -11,6 +11,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
 
 #[Layout('components.layouts.app')]
@@ -18,6 +19,9 @@ use Maatwebsite\Excel\Facades\Excel;
 class TeacherManager extends Component
 {
     use WithFileUploads;
+    use WithPagination;
+
+    public string $search = '';
 
     public $excelFile = null;
 
@@ -163,10 +167,26 @@ class TeacherManager extends Component
         );
     }
 
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
+        $users = User::query()
+            ->when($this->search !== '', function ($q): void {
+                $q->where(function ($sub): void {
+                    $sub->where('name', 'like', '%'.$this->search.'%')
+                        ->orWhere('email', 'like', '%'.$this->search.'%')
+                        ->orWhere('nip', 'like', '%'.$this->search.'%');
+                });
+            })
+            ->orderBy('name')
+            ->paginate(15);
+
         return view('livewire.admin.teacher-manager', [
-            'users' => User::orderBy('name')->get(),
+            'users' => $users,
         ]);
     }
 }

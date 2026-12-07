@@ -4,12 +4,16 @@ namespace App\Livewire\Admin;
 
 use App\Exports\StudentTemplateExport;
 use App\Imports\StudentsImport;
+use App\Models\AcademicYear;
+use App\Models\Classroom;
+use App\Models\Major;
 use App\Models\Student;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
 
 #[Layout('components.layouts.app')]
@@ -17,6 +21,7 @@ use Maatwebsite\Excel\Facades\Excel;
 class StudentManager extends Component
 {
     use WithFileUploads;
+    use WithPagination;
 
     public $excelFile = null;
 
@@ -36,6 +41,10 @@ class StudentManager extends Component
     public string $search = '';
 
     public string $statusFilter = '';
+
+    public ?int $majorFilter = null;
+
+    public ?int $classroomFilter = null;
 
     public string $nis = '';
 
@@ -267,10 +276,59 @@ class StudentManager extends Component
         );
     }
 
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingMajorFilter(): void
+    {
+        $this->classroomFilter = null;
+        $this->resetPage();
+    }
+
+    public function updatingClassroomFilter(): void
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
+        $activeYear = AcademicYear::active();
+
+        $majors = Major::orderBy('code')->get();
+        $classrooms = $activeYear
+            ? Classroom::where('academic_year_id', $activeYear->id)
+                ->when($this->majorFilter, fn ($q) => $q->where('major_id', $this->majorFilter))
+                ->orderBy('grade_level')
+                ->orderBy('name')
+                ->get()
+            : collect();
+
         $students = Student::query()
+            ->with([
+                'classrooms' => fn ($q) => $q
+                    ->when($activeYear, fn ($cq) => $cq->wherePivot('academic_year_id', $activeYear->id))
+                    ->with('major'),
+            ])
             ->when($this->statusFilter !== '', fn ($q) => $q->where('status', $this->statusFilter))
+            ->when($this->classroomFilter && $activeYear, function ($q) use ($activeYear): void {
+                $q->whereHas('classrooms', function ($cq) use ($activeYear): void {
+                    $cq->where('classrooms.id', $this->classroomFilter)
+                        ->where('classroom_student.academic_year_id', $activeYear->id);
+                });
+            })
+            ->when($this->majorFilter && ! $this->classroomFilter && $activeYear, function ($q) use ($activeYear): void {
+                $q->whereHas('classrooms', function ($cq) use ($activeYear): void {
+                    $cq->where('classrooms.major_id', $this->majorFilter)
+                        ->where('classroom_student.academic_year_id', $activeYear->id);
+                });
+            })
             ->when($this->search, function ($query): void {
                 $query->where(function ($sub): void {
                     $sub->where('name', 'like', '%'.$this->search.'%')
@@ -279,10 +337,12 @@ class StudentManager extends Component
                 });
             })
             ->orderBy('name')
-            ->get();
+            ->paginate(15);
 
         return view('livewire.admin.student-manager', [
             'students' => $students,
+            'majors' => $majors,
+            'classrooms' => $classrooms,
         ]);
     }
 }

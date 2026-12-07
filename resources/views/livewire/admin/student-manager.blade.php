@@ -210,14 +210,26 @@
     @endif
 
     <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
-        <div class="flex flex-col md:flex-row gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari NIS, NISN, atau Nama Murid..."
-                class="w-full md:w-80 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <select wire:model.live="statusFilter" class="w-full md:w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <select wire:model.live="statusFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="">Semua Status</option>
                 <option value="aktif">Aktif</option>
                 <option value="keluar">Keluar</option>
                 <option value="mutasi">Mutasi</option>
+            </select>
+            <select wire:model.live="majorFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">Semua Jurusan</option>
+                @foreach($majors as $major)
+                    <option value="{{ $major->id }}">{{ $major->code }} - {{ $major->name }}</option>
+                @endforeach
+            </select>
+            <select wire:model.live="classroomFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">Semua Kelas</option>
+                @foreach($classrooms as $classroom)
+                    <option value="{{ $classroom->id }}">{{ $classroom->name }}</option>
+                @endforeach
             </select>
         </div>
 
@@ -228,6 +240,7 @@
                         <th class="px-4 py-3">NIS</th>
                         <th class="px-4 py-3">NISN</th>
                         <th class="px-4 py-3">Nama Murid</th>
+                        <th class="px-4 py-3">Kelas / Jurusan</th>
                         <th class="px-4 py-3">JK</th>
                         <th class="px-4 py-3">Status</th>
                         <th class="px-4 py-3 text-right">Aksi</th>
@@ -235,10 +248,21 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($students as $student)
+                        @php $activeClass = $student->classrooms->first(); @endphp
                         <tr>
                             <td class="px-4 py-3 font-mono text-xs">{{ $student->nis }}</td>
                             <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ $student->nisn ?? '-' }}</td>
                             <td class="px-4 py-3 font-medium text-slate-900">{{ $student->name }}</td>
+                            <td class="px-4 py-3 text-xs text-slate-600">
+                                @if($activeClass)
+                                    <span class="font-medium text-slate-800">{{ $activeClass->name }}</span>
+                                    @if($activeClass->major)
+                                        <span class="text-slate-400">· {{ $activeClass->major->code }}</span>
+                                    @endif
+                                @else
+                                    -
+                                @endif
+                            </td>
                             <td class="px-4 py-3 text-slate-600">{{ $student->gender ?? '-' }}</td>
                             <td class="px-4 py-3">
                                 @php
@@ -252,18 +276,22 @@
                                     {{ ucfirst($student->status ?? 'aktif') }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-right space-x-3">
+                            <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
                                 <button wire:click="edit({{ $student->id }})" class="text-xs font-medium text-blue-600 hover:underline">Edit</button>
                                 <button wire:click="delete({{ $student->id }})" wire:confirm="Hapus data murid ini?" class="text-xs font-medium text-red-600 hover:underline">Hapus</button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada data murid.</td>
+                            <td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada data murid.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <div>
+            {{ $students->links() }}
         </div>
     </div>
 </div>
