@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -60,6 +61,45 @@ class Student extends Model
             'birth_date' => 'date',
             'accepted_date' => 'date',
         ];
+    }
+
+    public static function uppercaseName(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : mb_strtoupper($trimmed, 'UTF-8');
+    }
+
+    protected function name(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => self::uppercaseName($value),
+        );
+    }
+
+    protected function fatherName(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => self::uppercaseName($value),
+        );
+    }
+
+    protected function motherName(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => self::uppercaseName($value),
+        );
+    }
+
+    protected function guardianName(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value) => self::uppercaseName($value),
+        );
     }
 
     public function classrooms(): BelongsToMany

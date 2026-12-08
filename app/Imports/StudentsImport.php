@@ -126,7 +126,7 @@ class StudentsImport implements ToCollection
             $upsertBuffer[$nis] = [
                 'nis' => $nis,
                 'nisn' => $nisn,
-                'name' => $name,
+                'name' => Student::uppercaseName($name),
                 'gender' => $this->normalizeGender($this->clean($row[4] ?? null)), // E
                 'birth_place' => $this->clean($row[5] ?? null),                    // F
                 'birth_date' => $this->parseDate($row[6] ?? null),                 // G
@@ -138,13 +138,13 @@ class StudentsImport implements ToCollection
                 'previous_school' => $previousSchool,                              // M / AE
                 'accepted_class' => $this->clean($row[13] ?? null),                // N
                 'accepted_date' => $this->parseDate($row[14] ?? null),             // O
-                'father_name' => $this->clean($row[15] ?? null),                   // P
-                'mother_name' => $this->clean($row[16] ?? null),                   // Q
+                'father_name' => Student::uppercaseName($this->clean($row[15] ?? null)),   // P
+                'mother_name' => Student::uppercaseName($this->clean($row[16] ?? null)),   // Q
                 'parent_street' => $this->clean($row[17] ?? null),                 // R
                 'parent_phone' => $this->clean($row[18] ?? null),                  // S
                 'father_job' => $this->clean($row[19] ?? null),                    // T
                 'mother_job' => $this->clean($row[20] ?? null),                    // U
-                'guardian_name' => $this->clean($row[21] ?? null),                 // V
+                'guardian_name' => Student::uppercaseName($this->clean($row[21] ?? null)), // V
                 'guardian_address' => $this->clean($row[22] ?? null),              // W
                 'guardian_job' => $this->clean($row[23] ?? null),                  // X
                 'guardian_phone' => $this->clean($row[24] ?? null),                // Y
