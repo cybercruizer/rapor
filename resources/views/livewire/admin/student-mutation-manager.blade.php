@@ -117,18 +117,24 @@
                                 <div class="text-slate-400">{{ $m->reason }}</div>
                             @endif
                         </td>
-                        <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
-                            <button wire:click="edit({{ $m->id }})" class="text-xs font-medium text-slate-700 hover:underline">
-                                Edit
-                            </button>
-                            @if(! $m->student->isActive())
-                                <button wire:click="reactivate({{ $m->student_id }})" wire:confirm="Aktifkan kembali murid ini?"
-                                    class="text-xs font-medium text-blue-600 hover:underline">
-                                    Aktifkan Kembali
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button wire:click="edit({{ $m->id }})" title="Edit" aria-label="Edit"
+                                    class="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                 </button>
-                            @else
-                                <span class="text-xs text-emerald-700">Sudah Aktif</span>
-                            @endif
+                                @if(! $m->student->isActive())
+                                    <button wire:click="reactivate({{ $m->student_id }})" wire:confirm="Aktifkan kembali murid ini?"
+                                        title="Aktifkan Kembali" aria-label="Aktifkan Kembali"
+                                        class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    </button>
+                                @else
+                                    <span class="p-1.5 text-emerald-600" title="Sudah Aktif">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    </span>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @empty

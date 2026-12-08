@@ -1147,4 +1147,37 @@ class AdditionalFeaturesTest extends TestCase
         $this->assertSame(0, $gradesImport->skippedCount);
         $this->assertSame(550, \App\Models\Grade::where('classroom_id', $classroom->id)->count());
     }
+
+    public function test_teacher_and_student_managers_paginate_and_filter_by_major_and_classroom(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+
+        $tkj = \App\Models\Major::create(['code' => 'TKJ', 'name' => 'Teknik Komputer dan Jaringan']);
+        $rpl = \App\Models\Major::create(['code' => 'RPL', 'name' => 'Rekayasa Perangkat Lunak']);
+
+        $classTkj = Classroom::create(['academic_year_id' => $year->id, 'major_id' => $tkj->id, 'grade_level' => 10, 'name' => 'X TKJ 1', 'phase' => 'E']);
+        $classRpl = Classroom::create(['academic_year_id' => $year->id, 'major_id' => $rpl->id, 'grade_level' => 10, 'name' => 'X RPL 1', 'phase' => 'E']);
+
+        $sTkj = Student::create(['nis' => 'PG-001', 'name' => 'Murid TKJ']);
+        $sRpl = Student::create(['nis' => 'PG-002', 'name' => 'Murid RPL']);
+        $classTkj->students()->attach($sTkj->id, ['academic_year_id' => $year->id]);
+        $classRpl->students()->attach($sRpl->id, ['academic_year_id' => $year->id]);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\StudentManager::class)
+            ->set('majorFilter', $tkj->id)
+            ->assertSee('Murid TKJ')
+            ->assertDontSee('Murid RPL')
+            ->set('majorFilter', null)
+            ->set('classroomFilter', $classRpl->id)
+            ->assertSee('Murid RPL')
+            ->assertDontSee('Murid TKJ');
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\TeacherManager::class)
+            ->set('search', 'Arif')
+            ->assertSee('Arif Santoso')
+            ->assertDontSee('Administrator Sekolah');
+    }
 }
