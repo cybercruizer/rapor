@@ -1259,4 +1259,84 @@ class AdditionalFeaturesTest extends TestCase
         $this->assertNotFalse($posUmum);
         $this->assertTrue($posMulok < $posKejuruan && $posKejuruan < $posUmum);
     }
+
+    public function test_homeroom_teacher_can_edit_own_class_students_and_manage_own_class_mutations_only(): void
+    {
+        $homeroom = User::where('email', 'guru@smk.test')->firstOrFail();
+        $otherTeacher = User::create([
+            'name' => 'Wali Lain',
+            'email' => 'walilain@smk.test',
+            'password' => 'password',
+            'is_admin' => false,
+            'is_active' => true,
+        ]);
+
+        $year = AcademicYear::active();
+        $ownClass = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $homeroom->id,
+        ]);
+        $otherClass = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 2',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $otherTeacher->id,
+        ]);
+
+        $ownStudent = Student::create(['nis' => 'WK-001', 'name' => 'Murid Perwalian']);
+        $otherStudent = Student::create(['nis' => 'WK-002', 'name' => 'Murid Kelas Lain']);
+        $ownClass->students()->attach($ownStudent->id, ['academic_year_id' => $year->id]);
+        $otherClass->students()->attach($otherStudent->id, ['academic_year_id' => $year->id]);
+
+        // Dapat mengakses daftar murid & mutasi kelasnya
+        $this->actingAs($homeroom)->get(route('admin.students'))->assertOk();
+        $this->actingAs($homeroom)->get(route('admin.mutations'))->assertOk();
+
+        // Bisa edit murid kelasnya, tidak bisa hapus atau edit murid kelas lain
+        Livewire::actingAs($homeroom)
+            ->test(\App\Livewire\Admin\StudentManager::class)
+            ->assertSee('Murid Perwalian')
+            ->assertDontSee('Murid Kelas Lain')
+            ->call('edit', $ownStudent->id)
+            ->set('name', 'Murid Perwalian Revisi')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Murid Perwalian Revisi', $ownStudent->fresh()->name);
+
+        Livewire::actingAs($homeroom)
+            ->test(\App\Livewire\Admin\StudentManager::class)
+            ->call('edit', $otherStudent->id)
+            ->assertForbidden();
+
+        Livewire::actingAs($homeroom)
+            ->test(\App\Livewire\Admin\StudentManager::class)
+            ->call('delete', $ownStudent->id)
+            ->assertForbidden();
+
+        // Bisa mutasi murid kelasnya, tidak bisa mutasi murid kelas lain
+        Livewire::actingAs($homeroom)
+            ->test(\App\Livewire\Admin\StudentMutationManager::class)
+            ->call('openCreateModal')
+            ->set('student_id', $ownStudent->id)
+            ->set('mutation_type', Student::STATUS_MUTASI)
+            ->set('mutation_date', '2026-10-20')
+            ->call('recordMutation')
+            ->assertHasNoErrors();
+
+        $this->assertSame(Student::STATUS_MUTASI, $ownStudent->fresh()->status);
+
+        Livewire::actingAs($homeroom)
+            ->test(\App\Livewire\Admin\StudentMutationManager::class)
+            ->call('openCreateModal')
+            ->set('student_id', $otherStudent->id)
+            ->set('mutation_type', Student::STATUS_MUTASI)
+            ->set('mutation_date', '2026-10-20')
+            ->call('recordMutation')
+            ->assertForbidden();
+    }
 }

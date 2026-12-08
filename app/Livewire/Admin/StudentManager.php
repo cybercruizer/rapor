@@ -309,14 +309,55 @@ class StudentManager extends Component
         $this->resetPage();
     }
 
+    /**
+     * @return array<int, int>|null
+     */
+    private function homeroomStudentIds(?AcademicYear $activeYear): ?array
+    {
+        $user = Auth::user();
+        if ($user->isAdmin()) {
+            return null;
+        }
+
+        if (! $activeYear) {
+            return [];
+        }
+
+        $classroomIds = Classroom::where('academic_year_id', $activeYear->id)
+            ->where('homeroom_teacher_id', $user->id)
+            ->pluck('id');
+
+        if ($classroomIds->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('classroom_student')
+            ->where('academic_year_id', $activeYear->id)
+            ->whereIn('classroom_id', $classroomIds)
+            ->pluck('student_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    private function authorizeStudentAccess(int $studentId): void
+    {
+        $allowedIds = $this->homeroomStudentIds(AcademicYear::active());
+        if ($allowedIds !== null && ! in_array($studentId, $allowedIds, true)) {
+            abort(403, 'Anda hanya dapat mengedit data murid di kelas perwalian Anda.');
+        }
+    }
+
     public function render()
     {
+        $user = Auth::user();
         $activeYear = AcademicYear::active();
+        $allowedStudentIds = $this->homeroomStudentIds($activeYear);
 
-        $majors = Major::orderBy('code')->get();
+        $majors = $user->isAdmin() ? Major::orderBy('code')->get() : collect();
         $classrooms = $activeYear
             ? Classroom::where('academic_year_id', $activeYear->id)
-                ->when($this->majorFilter, fn ($q) => $q->where('major_id', $this->majorFilter))
+                ->when(! $user->isAdmin(), fn ($q) => $q->where('homeroom_teacher_id', $user->id))
+                ->when($user->isAdmin() && $this->majorFilter, fn ($q) => $q->where('major_id', $this->majorFilter))
                 ->orderBy('grade_level')
                 ->orderBy('name')
                 ->get()
@@ -328,6 +369,7 @@ class StudentManager extends Component
                     ->when($activeYear, fn ($cq) => $cq->where('classroom_student.academic_year_id', $activeYear->id))
                     ->with('major'),
             ])
+            ->when($allowedStudentIds !== null, fn ($q) => $q->whereIn('id', $allowedStudentIds))
             ->when($this->statusFilter !== '', fn ($q) => $q->where('status', $this->statusFilter))
             ->when($this->classroomFilter && $activeYear, function ($q) use ($activeYear): void {
                 $q->whereHas('classrooms', function ($cq) use ($activeYear): void {
@@ -352,6 +394,7 @@ class StudentManager extends Component
             ->paginate(15);
 
         return view('livewire.admin.student-manager', [
+            'isAdmin' => $user->isAdmin(),
             'students' => $students,
             'majors' => $majors,
             'classrooms' => $classrooms,

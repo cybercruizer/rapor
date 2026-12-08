@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Models\AcademicYear;
+use App\Models\Classroom;
 use App\Models\ReportPeriod;
 use App\Models\Student;
 use App\Models\StudentMutation;
@@ -50,6 +51,8 @@ class StudentMutationManager extends Component
     public function edit(int $id): void
     {
         $mutation = StudentMutation::findOrFail($id);
+        $this->authorizeStudentAccess($mutation->student_id);
+
         $this->editingId = $mutation->id;
         $this->student_id = $mutation->student_id;
         $this->mutation_type = $mutation->mutation_type;
@@ -78,6 +81,8 @@ class StudentMutationManager extends Component
         ]);
 
         $student = Student::findOrFail($validated['student_id']);
+        $this->authorizeStudentAccess($student->id);
+
         $period = $validated['report_period_id']
             ? ReportPeriod::find($validated['report_period_id'])
             : ReportPeriod::active();
@@ -125,20 +130,62 @@ class StudentMutationManager extends Component
 
     public function reactivate(int $studentId): void
     {
+        $this->authorizeStudentAccess($studentId);
         $student = Student::findOrFail($studentId);
         $student->update(['status' => Student::STATUS_AKTIF]);
 
         session()->flash('status', "Murid {$student->name} diaktifkan kembali.");
     }
 
+    /**
+     * @return array<int, int>|null
+     */
+    private function homeroomStudentIds(?AcademicYear $activeYear): ?array
+    {
+        $user = Auth::user();
+        if ($user->isAdmin()) {
+            return null;
+        }
+
+        if (! $activeYear) {
+            return [];
+        }
+
+        $classroomIds = Classroom::where('academic_year_id', $activeYear->id)
+            ->where('homeroom_teacher_id', $user->id)
+            ->pluck('id');
+
+        if ($classroomIds->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('classroom_student')
+            ->where('academic_year_id', $activeYear->id)
+            ->whereIn('classroom_id', $classroomIds)
+            ->pluck('student_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    private function authorizeStudentAccess(int $studentId): void
+    {
+        $allowedIds = $this->homeroomStudentIds(AcademicYear::active());
+        if ($allowedIds !== null && ! in_array($studentId, $allowedIds, true)) {
+            abort(403, 'Anda hanya dapat mengelola mutasi murid di kelas perwalian Anda.');
+        }
+    }
+
     public function render()
     {
         $activeYear = AcademicYear::active();
+        $allowedStudentIds = $this->homeroomStudentIds($activeYear);
+
         $periods = $activeYear
             ? ReportPeriod::where('academic_year_id', $activeYear->id)->get()
             : ReportPeriod::with('academicYear')->get();
 
         $activeStudents = Student::query()
+            ->when($allowedStudentIds !== null, fn ($q) => $q->whereIn('id', $allowedStudentIds))
             ->where(function ($q): void {
                 $q->where('status', Student::STATUS_AKTIF);
                 if ($this->student_id) {
@@ -149,6 +196,7 @@ class StudentMutationManager extends Component
             ->get();
 
         $mutations = StudentMutation::with(['student', 'classroom', 'reportPeriod.academicYear'])
+            ->when($allowedStudentIds !== null, fn ($q) => $q->whereIn('student_id', $allowedStudentIds))
             ->latest('mutation_date')
             ->latest('id')
             ->get();

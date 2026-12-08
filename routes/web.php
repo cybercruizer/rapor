@@ -48,8 +48,6 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/profil-sekolah', SchoolProfileManager::class)->name('school-profile');
         Route::get('/tahun-ajaran', AcademicYearManager::class)->name('academic-years');
         Route::get('/guru', TeacherManager::class)->name('teachers');
-        Route::get('/siswa', StudentManager::class)->name('students');
-        Route::get('/mutasi-murid', StudentMutationManager::class)->name('mutations');
         Route::get('/jurusan', MajorManager::class)->name('majors');
         Route::get('/kelas', ClassroomManager::class)->name('classrooms');
         Route::get('/mapel', SubjectManager::class)->name('subjects');
@@ -57,6 +55,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/ekstrakurikuler', ExtracurricularMasterManager::class)->name('extracurriculars');
         Route::get('/penugasan-guru', TeachingAssignmentManager::class)->name('assignments');
         Route::get('/kenaikan-kelas', PromotionManager::class)->name('promotions');
+    });
+
+    Route::prefix('admin')->name('admin.')->middleware('role:admin,homeroom')->group(function (): void {
+        Route::get('/siswa', StudentManager::class)->name('students');
+        Route::get('/mutasi-murid', StudentMutationManager::class)->name('mutations');
     });
 
     Route::get('/ekstrakurikuler', ExtracurricularManager::class)->name('extracurriculars');
