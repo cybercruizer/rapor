@@ -8,6 +8,8 @@ use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\Major;
 use App\Models\Student;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -118,6 +120,8 @@ class StudentManager extends Component
 
     public function edit(int $id): void
     {
+        $this->authorizeStudentAccess($id);
+
         $s = Student::findOrFail($id);
         $this->editingId = $s->id;
         $this->nis = $s->nis;
@@ -160,6 +164,7 @@ class StudentManager extends Component
 
     public function openCreateModal(): void
     {
+        abort_unless(Auth::user()->isAdmin(), 403);
         $this->resetForm();
         $this->showFormModal = true;
     }
@@ -233,9 +238,11 @@ class StudentManager extends Component
         $validated['accepted_date'] = $validated['accepted_date'] ?: null;
 
         if ($this->editingId) {
+            $this->authorizeStudentAccess($this->editingId);
             Student::whereKey($this->editingId)->update($validated);
             session()->flash('status', 'Data murid berhasil diperbarui.');
         } else {
+            abort_unless(Auth::user()->isAdmin(), 403);
             Student::create($validated);
             session()->flash('status', 'Murid baru berhasil ditambahkan.');
         }
@@ -246,17 +253,22 @@ class StudentManager extends Component
 
     public function delete(int $id): void
     {
+        abort_unless(Auth::user()->isAdmin(), 403);
         Student::whereKey($id)->delete();
         session()->flash('status', 'Data murid berhasil dihapus.');
     }
 
     public function downloadTemplate()
     {
+        abort_unless(Auth::user()->isAdmin(), 403);
+
         return Excel::download(new StudentTemplateExport(), 'template-data-murid.xlsx');
     }
 
     public function importExcel(): void
     {
+        abort_unless(Auth::user()->isAdmin(), 403);
+
         $this->validate([
             'excelFile' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
         ]);

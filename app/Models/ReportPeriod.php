@@ -70,6 +70,9 @@ class ReportPeriod extends Model
             'custom_header_subtitle' => isset($breaks['custom_header_subtitle']) && trim((string) $breaks['custom_header_subtitle']) !== ''
                 ? trim((string) $breaks['custom_header_subtitle'])
                 : null,
+            'group_order' => is_array($breaks['group_order'] ?? null)
+                ? array_values(array_filter($breaks['group_order'], fn ($g) => is_string($g) && trim($g) !== ''))
+                : [],
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\AcademicYear;
 use App\Models\GradeLevelSubject;
 use App\Models\ReportPeriod;
+use App\Models\Subject;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -49,6 +50,9 @@ class AcademicYearManager extends Component
     public string $custom_header_title = '';
 
     public string $custom_header_subtitle = '';
+
+    /** @var array<int, string> */
+    public array $group_order = [];
 
     public function mount(): void
     {
@@ -177,6 +181,32 @@ class AcademicYearManager extends Component
         $this->show_header_meta = $config['show_header_meta'];
         $this->custom_header_title = $config['custom_header_title'] ?? '';
         $this->custom_header_subtitle = $config['custom_header_subtitle'] ?? '';
+
+        $allGroups = Subject::query()
+            ->distinct()
+            ->pluck('group_name')
+            ->merge([
+                'A. Mata Pelajaran Umum',
+                'B. Mata Pelajaran Kejuruan',
+                'C. Mata Pelajaran Pilihan',
+                'D. Muatan Lokal',
+            ])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $savedOrder = array_values(array_intersect($config['group_order'], $allGroups));
+        $remaining = array_values(array_diff($allGroups, $savedOrder));
+        $this->group_order = array_merge($savedOrder, $remaining);
+    }
+
+    /**
+     * @param  array<int, string>  $orderedGroups
+     */
+    public function reorderGroups(array $orderedGroups): void
+    {
+        $this->group_order = array_values(array_filter($orderedGroups, fn ($g) => is_string($g) && trim($g) !== ''));
     }
 
     public function saveLayoutSettings(): void
@@ -211,6 +241,7 @@ class AcademicYearManager extends Component
                 'show_header_meta' => $this->show_header_meta,
                 'custom_header_title' => trim($this->custom_header_title) ?: null,
                 'custom_header_subtitle' => trim($this->custom_header_subtitle) ?: null,
+                'group_order' => array_values($this->group_order),
             ],
         ]);
 

@@ -85,11 +85,14 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">Kelompok di Rapor *</label>
-                            <select wire:model="group_name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                                <option value="A. Mata Pelajaran Umum">A. Mata Pelajaran Umum</option>
-                                <option value="B. Mata Pelajaran Kejuruan">B. Mata Pelajaran Kejuruan</option>
-                                <option value="C. Mata Pelajaran Pilihan">C. Mata Pelajaran Pilihan</option>
-                            </select>
+                            <input type="text" list="subject-groups" wire:model="group_name" placeholder="Pilih atau ketik kelompok"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            <datalist id="subject-groups">
+                                <option value="A. Mata Pelajaran Umum"></option>
+                                <option value="B. Mata Pelajaran Kejuruan"></option>
+                                <option value="C. Mata Pelajaran Pilihan"></option>
+                                <option value="D. Muatan Lokal"></option>
+                            </datalist>
                         </div>
                         <div class="md:col-span-3">
                             <label class="block text-xs font-medium text-slate-700 mb-1">Template Ringkasan Kompetensi</label>

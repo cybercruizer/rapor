@@ -160,6 +160,51 @@
                                                         </div>
                                                     </div>
                                                 </div>
+                                                @if($group_order !== [])
+                                                    <div class="pt-3 border-t border-slate-200 space-y-2">
+                                                        <div class="text-xs font-semibold text-slate-700">
+                                                            Urutan Kelompok Mapel di Rapor <span class="font-normal text-slate-500">(seret &amp; lepas untuk mengurutkan)</span>
+                                                        </div>
+                                                        <ul
+                                                            class="space-y-1.5 max-w-md"
+                                                            x-data="{
+                                                                draggingGroup: null,
+                                                                dropGroup(targetEl) {
+                                                                    if (!this.draggingGroup || this.draggingGroup === targetEl.dataset.group) return;
+                                                                    const list = targetEl.parentNode;
+                                                                    const draggedEl = Array.from(list.children).find(el => el.dataset.group === this.draggingGroup);
+                                                                    if (!draggedEl) return;
+                                                                    const items = Array.from(list.children);
+                                                                    if (items.indexOf(draggedEl) < items.indexOf(targetEl)) {
+                                                                        targetEl.after(draggedEl);
+                                                                    } else {
+                                                                        targetEl.before(draggedEl);
+                                                                    }
+                                                                    const ordered = Array.from(list.children).map(el => el.dataset.group);
+                                                                    this.draggingGroup = null;
+                                                                    $wire.reorderGroups(ordered);
+                                                                }
+                                                            }"
+                                                        >
+                                                            @foreach($group_order as $idx => $groupName)
+                                                                <li
+                                                                    wire:key="group-order-{{ md5($groupName) }}"
+                                                                    data-group="{{ $groupName }}"
+                                                                    draggable="true"
+                                                                    x-on:dragstart="draggingGroup = $el.dataset.group; $event.dataTransfer.effectAllowed = 'move';"
+                                                                    x-on:dragover.prevent
+                                                                    x-on:drop.prevent="dropGroup($el)"
+                                                                    x-on:dragend="draggingGroup = null"
+                                                                    class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs cursor-move hover:bg-slate-50"
+                                                                >
+                                                                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/></svg>
+                                                                    <span class="font-mono text-slate-400">{{ $idx + 1 }}.</span>
+                                                                    <span class="font-medium text-slate-800">{{ $groupName }}</span>
+                                                                </li>
+                                                            @endforeach
+                                                        </ul>
+                                                    </div>
+                                                @endif
                                                 <div class="flex justify-end gap-2">
                                                     <button type="button" wire:click="closeLayoutSettings" class="px-3 py-1.5 rounded border border-slate-300 text-xs bg-white">
                                                         Batal

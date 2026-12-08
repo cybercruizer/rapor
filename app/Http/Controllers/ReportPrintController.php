@@ -79,8 +79,17 @@ class ReportPrintController extends Controller
             return $pdf->stream("biodata-{$nameSlug}.pdf");
         }
 
+        $layout = $period->layoutConfig();
+        $groupOrder = $layout['group_order'] ?? [];
+
         $curriculumItems = $classroom->curriculumSubjects();
-        $groupedSubjects = $curriculumItems->groupBy(fn ($gls) => $gls->displayGroupName());
+        $groupedSubjects = $curriculumItems
+            ->groupBy(fn ($gls) => $gls->displayGroupName())
+            ->sortBy(function ($items, string $groupName) use ($groupOrder): int {
+                $pos = array_search($groupName, $groupOrder, true);
+
+                return $pos === false ? 9999 : $pos;
+            });
 
         $gradesByStudent = Grade::where('report_period_id', $period->id)
             ->where('classroom_id', $classroom->id)
@@ -108,7 +117,7 @@ class ReportPrintController extends Controller
             'school' => $school,
             'printPlace' => $printPlace,
             'printDate' => $printDate,
-            'layout' => $period->layoutConfig(),
+            'layout' => $layout,
         ])->setPaper('a4', 'portrait');
 
         return $pdf->stream("rapor-{$nameSlug}-".Str::slug($period->label()).'.pdf');

@@ -4,10 +4,12 @@
             <h1 class="text-2xl font-bold text-slate-900">Data Murid</h1>
             <p class="text-sm text-slate-500 mt-1">Kelola data induk dan biodata lengkap murid untuk cetak Cover, Keterangan Diri Murid, dan Rapor.</p>
         </div>
-        <button type="button" wire:click="openCreateModal"
-            class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800 whitespace-nowrap">
-            + Tambah Murid
-        </button>
+        @if($isAdmin)
+            <button type="button" wire:click="openCreateModal"
+                class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800 whitespace-nowrap">
+                + Tambah Murid
+            </button>
+        @endif
     </div>
 
     @if(session('status'))
@@ -16,7 +18,8 @@
         </div>
     @endif
 
-    <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    @if($isAdmin)
+        <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold text-slate-900">Import Excel Data Murid</h2>
@@ -57,7 +60,8 @@
                 @endif
             </div>
         @endif
-    </div>
+        </div>
+    @endif
 
     @if($showFormModal)
         <div wire:click.self="closeModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity">
@@ -219,12 +223,14 @@
                 <option value="keluar">Keluar</option>
                 <option value="mutasi">Mutasi</option>
             </select>
-            <select wire:model.live="majorFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                <option value="">Semua Jurusan</option>
-                @foreach($majors as $major)
-                    <option value="{{ $major->id }}">{{ $major->code }} - {{ $major->name }}</option>
-                @endforeach
-            </select>
+            @if($isAdmin)
+                <select wire:model.live="majorFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">Semua Jurusan</option>
+                    @foreach($majors as $major)
+                        <option value="{{ $major->id }}">{{ $major->code }} - {{ $major->name }}</option>
+                    @endforeach
+                </select>
+            @endif
             <select wire:model.live="classroomFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 <option value="">Semua Kelas</option>
                 @foreach($classrooms as $classroom)
@@ -282,11 +288,13 @@
                                         class="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
-                                    <button wire:click="delete({{ $student->id }})" wire:confirm="Hapus data murid ini?"
-                                        title="Hapus" aria-label="Hapus"
-                                        class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
+                                    @if($isAdmin)
+                                        <button wire:click="delete({{ $student->id }})" wire:confirm="Hapus data murid ini?"
+                                            title="Hapus" aria-label="Hapus"
+                                            class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

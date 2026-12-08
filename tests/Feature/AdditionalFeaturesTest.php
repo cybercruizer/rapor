@@ -1180,4 +1180,83 @@ class AdditionalFeaturesTest extends TestCase
             ->assertSee('Arif Santoso')
             ->assertDontSee('Administrator Sekolah');
     }
+
+    public function test_admin_can_reorder_subject_groups_for_rapor_printing(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $school = SchoolProfile::firstOrFail();
+
+        $mulok = \App\Models\Subject::create([
+            'code' => 'MULOK1',
+            'name' => 'Bahasa Jawa',
+            'group_name' => 'Muatan Lokal',
+        ]);
+        $umum = \App\Models\Subject::where('code', 'BIND')->firstOrFail();
+        $kejuruan = \App\Models\Subject::where('code', 'MTK')->firstOrFail();
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+        ]);
+        $student = Student::create(['nis' => 'GRP-001', 'name' => 'Murid Kelompok']);
+        $classroom->students()->attach($student->id, ['academic_year_id' => $year->id]);
+
+        \App\Models\GradeLevelSubject::create(['academic_year_id' => $year->id, 'grade_level' => 10, 'subject_id' => $umum->id, 'sort_order' => 1]);
+        \App\Models\GradeLevelSubject::create(['academic_year_id' => $year->id, 'grade_level' => 10, 'subject_id' => $kejuruan->id, 'sort_order' => 2]);
+        \App\Models\GradeLevelSubject::create(['academic_year_id' => $year->id, 'grade_level' => 10, 'subject_id' => $mulok->id, 'sort_order' => 3]);
+
+        $customOrder = [
+            'Muatan Lokal',
+            'B. Mata Pelajaran Kejuruan',
+            'A. Mata Pelajaran Umum',
+        ];
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\AcademicYearManager::class)
+            ->call('openLayoutSettings', $period->id)
+            ->call('reorderGroups', $customOrder)
+            ->call('saveLayoutSettings')
+            ->assertHasNoErrors();
+
+        $period->refresh();
+        $layout = $period->layoutConfig();
+        $this->assertSame($customOrder, $layout['group_order']);
+
+        $groupOrder = $layout['group_order'];
+        $groupedSubjects = $classroom->curriculumSubjects()
+            ->groupBy(fn ($gls) => $gls->displayGroupName())
+            ->sortBy(function ($items, string $groupName) use ($groupOrder): int {
+                $pos = array_search($groupName, $groupOrder, true);
+
+                return $pos === false ? 9999 : $pos;
+            });
+
+        $html = view('pdf.rapor', [
+            'items' => collect([[
+                'student' => $student,
+                'groupedSubjects' => $groupedSubjects,
+                'grades' => collect(),
+                'report' => null,
+            ]]),
+            'classroom' => $classroom,
+            'period' => $period,
+            'school' => $school,
+            'printPlace' => 'Kota Contoh',
+            'printDate' => '18 Desember 2026',
+            'layout' => $layout,
+        ])->render();
+
+        $posMulok = strpos($html, 'Muatan Lokal');
+        $posKejuruan = strpos($html, 'B. Mata Pelajaran Kejuruan');
+        $posUmum = strpos($html, 'A. Mata Pelajaran Umum');
+
+        $this->assertNotFalse($posMulok);
+        $this->assertNotFalse($posKejuruan);
+        $this->assertNotFalse($posUmum);
+        $this->assertTrue($posMulok < $posKejuruan && $posKejuruan < $posUmum);
+    }
 }
