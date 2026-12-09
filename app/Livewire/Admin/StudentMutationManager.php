@@ -180,9 +180,13 @@ class StudentMutationManager extends Component
         $activeYear = AcademicYear::active();
         $allowedStudentIds = $this->homeroomStudentIds($activeYear);
 
-        $periods = $activeYear
-            ? ReportPeriod::where('academic_year_id', $activeYear->id)->get()
-            : ReportPeriod::with('academicYear')->get();
+        $periods = ReportPeriod::query()
+            ->with('academicYear')
+            ->join('academic_years', 'report_periods.academic_year_id', '=', 'academic_years.id')
+            ->select('report_periods.*')
+            ->orderByDesc('academic_years.name')
+            ->orderBy('report_periods.id')
+            ->get();
 
         $activeStudents = Student::query()
             ->when($allowedStudentIds !== null, fn ($q) => $q->whereIn('id', $allowedStudentIds))
