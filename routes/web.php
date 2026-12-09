@@ -4,6 +4,7 @@ use App\Http\Controllers\ReportPrintController;
 use App\Livewire\Admin\AcademicYearManager;
 use App\Livewire\Admin\ClassroomManager;
 use App\Livewire\Admin\ExtracurricularMasterManager;
+use App\Livewire\Admin\GradeCleanupManager;
 use App\Livewire\Admin\GradeLevelCurriculum;
 use App\Livewire\Admin\MajorManager;
 use App\Livewire\Admin\PromotionManager;
@@ -55,6 +56,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/ekstrakurikuler', ExtracurricularMasterManager::class)->name('extracurriculars');
         Route::get('/penugasan-guru', TeachingAssignmentManager::class)->name('assignments');
         Route::get('/kenaikan-kelas', PromotionManager::class)->name('promotions');
+        Route::get('/hapus-nilai', GradeCleanupManager::class)->name('grades.cleanup');
     });
 
     Route::prefix('admin')->name('admin.')->middleware('role:admin,homeroom')->group(function (): void {

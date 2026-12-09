@@ -1339,4 +1339,71 @@ class AdditionalFeaturesTest extends TestCase
             ->call('recordMutation')
             ->assertForbidden();
     }
+
+    public function test_admin_can_delete_grades_by_year_classroom_and_subject(): void
+    {
+        $admin = User::where('email', 'admin@smk.test')->firstOrFail();
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+        $mtk = \App\Models\Subject::where('code', 'MTK')->firstOrFail();
+        $bind = \App\Models\Subject::where('code', 'BIND')->firstOrFail();
+
+        $c1 = Classroom::create(['academic_year_id' => $year->id, 'grade_level' => 10, 'name' => 'X TKJ 1', 'phase' => 'E']);
+        $c2 = Classroom::create(['academic_year_id' => $year->id, 'grade_level' => 10, 'name' => 'X TKJ 2', 'phase' => 'E']);
+        $student = Student::create(['nis' => 'DEL-01', 'name' => 'Murid Nilai']);
+
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $c1->id,
+            'subject_id' => $mtk->id,
+            'student_id' => $student->id,
+            'score' => 85,
+            'uploaded_by' => $teacher->id,
+        ]);
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $c1->id,
+            'subject_id' => $bind->id,
+            'student_id' => $student->id,
+            'score' => 90,
+            'uploaded_by' => $teacher->id,
+        ]);
+        \App\Models\Grade::create([
+            'academic_year_id' => $year->id,
+            'report_period_id' => $period->id,
+            'classroom_id' => $c2->id,
+            'subject_id' => $mtk->id,
+            'student_id' => $student->id,
+            'score' => 88,
+            'uploaded_by' => $teacher->id,
+        ]);
+
+        // Non-admin tidak boleh akses
+        $this->actingAs($teacher)->get(route('admin.grades.cleanup'))->assertForbidden();
+
+        // Hapus hanya MTK di X TKJ 1 pada tahun ajaran aktif
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\Admin\GradeCleanupManager::class)
+            ->set('selectedYearId', $year->id)
+            ->set('selectedClassroomId', $c1->id)
+            ->set('selectedSubjectId', $mtk->id)
+            ->call('deleteFiltered')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('grades', [
+            'classroom_id' => $c1->id,
+            'subject_id' => $mtk->id,
+        ]);
+        $this->assertDatabaseHas('grades', [
+            'classroom_id' => $c1->id,
+            'subject_id' => $bind->id,
+        ]);
+        $this->assertDatabaseHas('grades', [
+            'classroom_id' => $c2->id,
+            'subject_id' => $mtk->id,
+        ]);
+    }
 }
