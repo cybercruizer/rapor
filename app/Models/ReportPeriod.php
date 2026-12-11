@@ -101,6 +101,35 @@ class ReportPeriod extends Model
         return $this->semester === self::SEMESTER_GENAP;
     }
 
+    /**
+     * Hitung nomor semester (1-6) berdasarkan tingkat kelas (10-12) dan gasal/genap.
+     */
+    public function semesterNumber(?int $gradeLevel = null): int
+    {
+        $base = max(0, (($gradeLevel ?? 10) - 10)) * 2;
+
+        return $base + ($this->isOddSemester() ? 1 : 2);
+    }
+
+    /**
+     * Terbilang nomor semester dalam bahasa Indonesia (Satu - Enam).
+     */
+    public function semesterWord(?int $gradeLevel = null): string
+    {
+        $words = [
+            1 => 'Satu',
+            2 => 'Dua',
+            3 => 'Tiga',
+            4 => 'Empat',
+            5 => 'Lima',
+            6 => 'Enam',
+        ];
+
+        $number = $this->semesterNumber($gradeLevel);
+
+        return $words[$number] ?? (string) $number;
+    }
+
     public function isMidterm(): bool
     {
         return $this->report_type === self::TYPE_TENGAH_SEMESTER;

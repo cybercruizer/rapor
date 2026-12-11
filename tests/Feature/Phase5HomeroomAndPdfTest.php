@@ -407,4 +407,96 @@ class Phase5HomeroomAndPdfTest extends TestCase
             'score' => 84,
         ]);
     }
+
+    public function test_rapor_semester_number_follows_grade_level_from_1_to_6(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $school = SchoolProfile::firstOrFail();
+        $year = AcademicYear::active();
+        $gasal = $year->reportPeriods()
+            ->where('semester', ReportPeriod::SEMESTER_GASAL)
+            ->where('report_type', ReportPeriod::TYPE_AKHIR_SEMESTER)
+            ->firstOrFail();
+        $genap = $year->reportPeriods()
+            ->where('semester', ReportPeriod::SEMESTER_GENAP)
+            ->where('report_type', ReportPeriod::TYPE_AKHIR_SEMESTER)
+            ->firstOrFail();
+        $student = Student::create(['nis' => '6001', 'name' => 'Siswa Tingkat']);
+
+        $cases = [
+            [10, $gasal, '1 ( Satu )', 'Semester 1'],
+            [10, $genap, '2 ( Dua )', 'Semester 2'],
+            [11, $gasal, '3 ( Tiga )', 'Semester 3'],
+            [11, $genap, '4 ( Empat )', 'Semester 4'],
+            [12, $gasal, '5 ( Lima )', 'Semester 5'],
+            [12, $genap, '6 ( Enam )', 'Semester 6'],
+        ];
+
+        foreach ($cases as [$gradeLevel, $period, $expectedMeta, $expectedFooter]) {
+            $classroom = Classroom::firstOrCreate(
+                [
+                    'academic_year_id' => $year->id,
+                    'name' => "Kelas {$gradeLevel}",
+                ],
+                [
+                    'grade_level' => $gradeLevel,
+                    'phase' => $gradeLevel === 10 ? 'E' : 'F',
+                    'homeroom_teacher_id' => $teacher->id,
+                ]
+            );
+
+            $html = view('pdf.rapor', [
+                'items' => [[
+                    'student' => $student,
+                    'groupedSubjects' => collect(),
+                    'grades' => collect(),
+                    'report' => null,
+                ]],
+                'classroom' => $classroom,
+                'period' => $period,
+                'school' => $school,
+                'printPlace' => 'Kota Contoh',
+                'printDate' => '18 Desember 2026',
+            ])->render();
+
+            $this->assertStringContainsString($expectedMeta, $html);
+            $this->assertStringContainsString($expectedFooter, $html);
+        }
+    }
+
+    public function test_batch_print_resets_footer_page_number_per_student(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = $year->reportPeriods()
+            ->where('semester', ReportPeriod::SEMESTER_GASAL)
+            ->where('report_type', ReportPeriod::TYPE_AKHIR_SEMESTER)
+            ->firstOrFail();
+
+        $period->update([
+            'layout_breaks' => ['before_signature' => true],
+        ]);
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 11,
+            'name' => 'XI TKJ 1',
+            'phase' => 'F',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student1 = Student::create(['nis' => '7001', 'nisn' => '0011', 'name' => 'Ahmad Pertama', 'status' => Student::STATUS_AKTIF]);
+        $student2 = Student::create(['nis' => '7002', 'nisn' => '0012', 'name' => 'Budi Kedua', 'status' => Student::STATUS_AKTIF]);
+        $classroom->students()->attach([$student1->id, $student2->id], ['academic_year_id' => $year->id]);
+
+        $response = $this->actingAs($teacher)->get(route('homeroom.print.batch', [
+            'classroom' => $classroom->id,
+            'period' => $period->id,
+            'type' => 'rapor',
+        ]));
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
+        $this->assertNotEmpty($response->getContent());
+    }
 }

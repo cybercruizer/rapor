@@ -2,6 +2,8 @@
     $itemsCollection = collect($items);
     $layout = $layout ?? $period->layoutConfig();
     $footerOffset = max(8, $layout['margin_bottom'] - 8);
+    $semesterNumber = $period->semesterNumber($classroom->grade_level);
+    $semesterWord = $period->semesterWord($classroom->grade_level);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -119,9 +121,6 @@
             width: 100%;
             border-collapse: collapse;
         }
-        .page-number:after {
-            content: "Halaman " counter(page);
-        }
     </style>
 </head>
 <body>
@@ -133,17 +132,17 @@
             </td>
             <td style="text-align: left; vertical-align: middle;">
                 <div style="font-style: italic; font-weight: bold;">{{ strtoupper($school->name) }}</div>
-                <div style="font-style: italic;">
+                <div data-footer-student="1" style="font-style: italic;">
                     @if($itemsCollection->count() === 1)
                         Raport : {{ $itemsCollection->first()['student']->name }} - {{ $itemsCollection->first()['student']->nis }} / {{ $itemsCollection->first()['student']->nisn ?: '-' }}
                     @else
-                        {{ $classroom->name }} | TA {{ $period->academicYear->name }}
+                        &nbsp;
                     @endif
                 </div>
             </td>
             <td style="text-align: right; vertical-align: middle;">
-                <div class="page-number" style="font-style: italic;"></div>
-                <div style="font-style: italic;">{{ $period->isOddSemester() ? 'Semester 1' : 'Semester 2' }}</div>
+                <div data-footer-page="1" class="page-number" style="font-style: italic;">&nbsp;</div>
+                <div style="font-style: italic;">Semester {{ $semesterNumber }}</div>
             </td>
         </tr>
     </table>
@@ -157,8 +156,13 @@
         $report = $item['report'];
         $subjectCounter = 0;
         $breakAfterSubjectNo = $layout['break_after_subject_no'];
+        $studentFooterLabel = 'Raport : '.$student->name.' - '.$student->nis.' / '.($student->nisn ?: '-');
     @endphp
-    <div class="{{ !$loop->last ? 'page-break' : '' }}">
+    <div
+        class="{{ !$loop->last ? 'page-break' : '' }}"
+        data-student-id="{{ $student->id }}"
+        data-student-label="{{ $studentFooterLabel }}"
+    >
         @if($layout['show_header_title'])
             <div class="header">
                 <h1>{{ $layout['custom_header_title'] ?: ($period->isMidterm() ? 'RAPOR TENGAH SEMESTER MURID' : 'RAPOR MURID') }}</h1>
@@ -188,7 +192,7 @@
                 <tr>
                     <td>Semester</td>
                     <td>:</td>
-                    <td>{{ $period->isOddSemester() ? '1 ( Satu )' : '2 ( Dua )' }}</td>
+                    <td>{{ $semesterNumber }} ( {{ $semesterWord }} )</td>
                 </tr>
                 <tr>
                     <td>Tahun Pelajaran</td>
