@@ -351,7 +351,8 @@
         @endif
 
         <div class="keep-together">
-            <div class="section-label">G. Tanggapan Orang Tua / Wali Murid</div>
+            <div class="section-label">
+               {{ $period->supportsPromotion()?'G. ' : 'F. ' }}Tanggapan Orang Tua / Wali Murid</div>
             <div class="box-body" style="min-height: 36px;"></div>
         </div>
 
