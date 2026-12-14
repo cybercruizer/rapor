@@ -365,7 +365,7 @@
                     <div>Mengetahui :</div>
                     <div>Orang Tua/Wali</div><br><br>
                     <div style="height: 50px;"></div>
-                    <div>( ........................... )</div>
+                    <div> ........................... </div>
                 </td>
                 <td style="width: 10%;"></td>
                 <td style="width: 45%; vertical-align: top;">
