@@ -261,7 +261,7 @@
         @endif
 
         <div class="keep-together">
-            <div class="section-label">C. Kokurikuler</div>
+            <div class="section-label">B. Kokurikuler</div>
             <div class="box-body">{{ $report?->cocurricular_notes ?: '—' }}</div>
         </div>
 
@@ -270,7 +270,7 @@
         @endif
 
         <div class="keep-together">
-            <div class="section-label">D. Catatan Wali Kelas</div>
+            <div class="section-label">C. Catatan Wali Kelas</div>
             <div class="box-body" style="min-height: 44px;">{{ $report?->homeroom_notes ?: '—' }}</div>
         </div>
 
@@ -279,7 +279,7 @@
         @endif
 
         <div class="keep-together">
-            <div class="section-label">E. Ekstrakurikuler</div>
+            <div class="section-label">D. Ekstrakurikuler</div>
             <table class="grid">
                 <thead>
                     <tr>
@@ -307,7 +307,7 @@
         </div>
 
         <div class="keep-together">
-            <div class="section-label">F. Ketidakhadiran</div>
+            <div class="section-label">E. Ketidakhadiran</div>
             <table class="absence-grid">
                 <tr>
                     <td style="width: 12%; text-align: center;">1</td>
@@ -340,7 +340,7 @@
                     : '—';
             @endphp
             <div class="keep-together">
-                <div class="section-label">G. Keputusan Kenaikan Kelas</div>
+                <div class="section-label">F. Keputusan Kenaikan Kelas</div>
                 <div class="box-body">
                     <strong>{{ $statusText }}</strong>
                     @if($report?->promotion_note)
@@ -351,7 +351,7 @@
         @endif
 
         <div class="keep-together">
-            <div class="section-label">Tanggapan Orang Tua / Wali Murid</div>
+            <div class="section-label">G. Tanggapan Orang Tua / Wali Murid</div>
             <div class="box-body" style="min-height: 36px;"></div>
         </div>
 
