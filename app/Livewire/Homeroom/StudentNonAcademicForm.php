@@ -38,7 +38,7 @@ class StudentNonAcademicForm extends Component
 
     public string $promotion_note = '';
 
-    /** @var array<int, array{name: string, description: string}> */
+    /** @var array<int, array{name: string, score: string, description: string}> */
     public array $extracurriculars = [];
 
     public function mount(Classroom $classroom, ReportPeriod $period, Student $student): void
@@ -67,6 +67,7 @@ class StudentNonAcademicForm extends Component
             $this->extracurriculars = $report->extracurriculars
                 ->map(fn ($ekskul) => [
                     'name' => $ekskul->name,
+                    'score' => $ekskul->score ?? '',
                     'description' => $ekskul->description ?? '',
                 ])
                 ->all();
@@ -75,7 +76,7 @@ class StudentNonAcademicForm extends Component
 
     public function addExtracurricular(): void
     {
-        $this->extracurriculars[] = ['name' => '', 'description' => ''];
+        $this->extracurriculars[] = ['name' => '', 'score' => '', 'description' => ''];
     }
 
     public function removeExtracurricular(int $index): void
@@ -93,6 +94,7 @@ class StudentNonAcademicForm extends Component
             'absent_days' => ['required', 'integer', 'min:0'],
             'homeroom_notes' => ['nullable', 'string'],
             'extracurriculars.*.name' => ['nullable', 'string', 'max:255'],
+            'extracurriculars.*.score' => ['nullable', 'string', 'max:30'],
             'extracurriculars.*.description' => ['nullable', 'string'],
         ];
 
@@ -125,16 +127,32 @@ class StudentNonAcademicForm extends Component
             $report->extracurriculars()->delete();
 
             foreach ($this->extracurriculars as $item) {
-                if (trim($item['name']) === '') {
+                $name = trim((string) ($item['name'] ?? ''));
+                if ($name === '') {
                     continue;
                 }
 
+                $score = trim((string) ($item['score'] ?? ''));
+                $description = trim((string) ($item['description'] ?? ''));
+                $finalDescription = $description !== ''
+                    ? $description
+                    : "Aktif mengikuti kegiatan {$name}".($score !== '' ? " dengan nilai {$score}." : '.');
+
                 StudentExtracurricular::create([
                     'student_report_id' => $report->id,
-                    'name' => trim($item['name']),
-                    'description' => trim($item['description']),
+                    'name' => $name,
+                    'score' => $score !== '' ? $score : null,
+                    'description' => $finalDescription,
                 ]);
             }
+
+            $this->extracurriculars = $report->fresh('extracurriculars')->extracurriculars
+                ->map(fn ($ekskul) => [
+                    'name' => $ekskul->name,
+                    'score' => $ekskul->score ?? '',
+                    'description' => $ekskul->description ?? '',
+                ])
+                ->all();
         });
 
         session()->flash('status', 'Data pelengkap rapor murid berhasil disimpan.');

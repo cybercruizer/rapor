@@ -29,23 +29,42 @@
                     + Tambah Ekstrakurikuler
                 </button>
             </div>
+            @if(count($extracurriculars) > 0)
+                <div class="hidden md:grid md:grid-cols-12 gap-3 text-xs font-medium text-slate-500">
+                    <div class="md:col-span-3">Jenis Ekstrakurikuler</div>
+                    <div class="md:col-span-3">Nilai / Predikat</div>
+                    <div class="md:col-span-5">Keterangan (Opsional)</div>
+                    <div class="md:col-span-1"></div>
+                </div>
+            @endif
             @forelse($extracurriculars as $index => $ekskul)
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                    <div class="md:col-span-4">
+                <div wire:key="ekskul-{{ $index }}" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                    <div class="md:col-span-3">
+                        <label class="block md:hidden text-xs font-medium text-slate-600 mb-1">Jenis Ekstrakurikuler</label>
                         @if($masterExtracurriculars->isNotEmpty())
                             <select wire:model="extracurriculars.{{ $index }}.name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
                                 <option value="">-- Pilih Ekskul --</option>
                                 @foreach($masterExtracurriculars as $ekskulOption)
                                     <option value="{{ $ekskulOption }}">{{ $ekskulOption }}</option>
                                 @endforeach
+                                @if(!empty($ekskul['name']) && !$masterExtracurriculars->contains($ekskul['name']))
+                                    <option value="{{ $ekskul['name'] }}">{{ $ekskul['name'] }}</option>
+                                @endif
                             </select>
                         @else
                             <input type="text" wire:model="extracurriculars.{{ $index }}.name" placeholder="Nama Ekskul (mis. Pramuka)"
                                 class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         @endif
                     </div>
-                    <div class="md:col-span-7">
-                        <input type="text" wire:model="extracurriculars.{{ $index }}.description" placeholder="Keterangan capaian..."
+                    <div class="md:col-span-3">
+                        <label class="block md:hidden text-xs font-medium text-slate-600 mb-1">Nilai / Predikat</label>
+                        <input type="text" wire:model="extracurriculars.{{ $index }}.score" placeholder="A / Baik / 90"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @error("extracurriculars.{$index}.score") <span class="text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="md:col-span-5">
+                        <label class="block md:hidden text-xs font-medium text-slate-600 mb-1">Keterangan (Opsional)</label>
+                        <input type="text" wire:model="extracurriculars.{{ $index }}.description" placeholder="Kosongkan untuk keterangan otomatis"
                             class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div class="md:col-span-1 text-right">

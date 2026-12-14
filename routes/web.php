@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ReportPrintController;
 use App\Livewire\Admin\AcademicYearManager;
+use App\Livewire\Admin\AttendanceMonitor;
 use App\Livewire\Admin\ClassroomManager;
 use App\Livewire\Admin\ExtracurricularMasterManager;
 use App\Livewire\Admin\GradeCleanupManager;
@@ -17,6 +18,7 @@ use App\Livewire\Admin\TeachingAssignmentManager;
 use App\Livewire\Auth\Login;
 use App\Livewire\Dashboard;
 use App\Livewire\Extracurricular\ExtracurricularManager;
+use App\Livewire\Homeroom\AttendanceManager;
 use App\Livewire\Homeroom\HomeroomGradeUpload;
 use App\Livewire\Homeroom\StudentNonAcademicForm;
 use App\Livewire\Homeroom\StudentReportList;
@@ -56,6 +58,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/ekstrakurikuler', ExtracurricularMasterManager::class)->name('extracurriculars');
         Route::get('/penugasan-guru', TeachingAssignmentManager::class)->name('assignments');
         Route::get('/kenaikan-kelas', PromotionManager::class)->name('promotions');
+        Route::get('/presensi', AttendanceMonitor::class)->name('attendance');
         Route::get('/hapus-nilai', GradeCleanupManager::class)->name('grades.cleanup');
     });
 
@@ -73,6 +76,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::prefix('wali-kelas')->name('homeroom.')->middleware('role:homeroom')->group(function (): void {
         Route::get('/rapor', StudentReportList::class)->name('reports');
+        Route::get('/presensi', AttendanceManager::class)->name('attendance');
         Route::get('/nilai-mapel', HomeroomGradeUpload::class)->name('grades');
         Route::get('/rapor/{classroom}/{period}/{student}', StudentNonAcademicForm::class)->name('student.edit');
         Route::get('/cetak/{classroom}/{period}/{student}/{type}', [ReportPrintController::class, 'printSingle'])->name('print.single');

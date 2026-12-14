@@ -81,6 +81,11 @@ class Classroom extends Model
         return $this->hasMany(StudentReport::class);
     }
 
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
     public function studentsForPeriod(?ReportPeriod $period): Collection
     {
         if ($period) {

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Admin\AcademicYearManager;
 use App\Livewire\Admin\PromotionManager;
 use App\Livewire\Extracurricular\ExtracurricularManager;
+use App\Livewire\Homeroom\StudentNonAcademicForm;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\ReportPeriod;
@@ -83,6 +84,62 @@ class AdditionalFeaturesTest extends TestCase
 
         $this->assertStringContainsString('Paskibra (A)', $html);
         $this->assertStringContainsString('Sangat disiplin dalam baris-berbaris.', $html);
+    }
+
+    public function test_homeroom_non_academic_form_saves_and_loads_extracurricular_scores(): void
+    {
+        $teacher = User::where('email', 'guru@smk.test')->firstOrFail();
+        $year = AcademicYear::active();
+        $period = ReportPeriod::active();
+
+        $classroom = Classroom::create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 10,
+            'name' => 'X TKJ 1',
+            'phase' => 'E',
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        $student = Student::create(['nis' => '4010', 'name' => 'Siswa Wali Kelas']);
+        $classroom->students()->attach($student->id, ['academic_year_id' => $year->id]);
+
+        Livewire::actingAs($teacher)
+            ->test(StudentNonAcademicForm::class, [
+                'classroom' => $classroom,
+                'period' => $period,
+                'student' => $student,
+            ])
+            ->call('addExtracurricular')
+            ->set('extracurriculars.0.name', 'Pramuka')
+            ->set('extracurriculars.0.score', 'A')
+            ->set('extracurriculars.0.description', 'Aktif mengikuti latihan rutin.')
+            ->call('addExtracurricular')
+            ->set('extracurriculars.1.name', 'PMR')
+            ->set('extracurriculars.1.score', 'Baik')
+            ->set('extracurriculars.1.description', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('student_extracurriculars', [
+            'name' => 'Pramuka',
+            'score' => 'A',
+            'description' => 'Aktif mengikuti latihan rutin.',
+        ]);
+
+        $this->assertDatabaseHas('student_extracurriculars', [
+            'name' => 'PMR',
+            'score' => 'Baik',
+            'description' => 'Aktif mengikuti kegiatan PMR dengan nilai Baik.',
+        ]);
+
+        Livewire::actingAs($teacher)
+            ->test(StudentNonAcademicForm::class, [
+                'classroom' => $classroom,
+                'period' => $period,
+                'student' => $student,
+            ])
+            ->assertSet('extracurriculars.0.score', 'A')
+            ->assertSet('extracurriculars.1.score', 'Baik');
     }
 
     public function test_report_header_can_be_hidden_or_customized(): void
