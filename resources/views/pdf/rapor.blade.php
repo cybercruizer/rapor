@@ -70,7 +70,7 @@
         table.grid th,
         table.grid td {
             border: 1px solid #000000;
-            padding: 5px 6px;
+            padding: 3px 5px;
             vertical-align: top;
         }
         table.grid th {
@@ -175,27 +175,23 @@
         @if($layout['show_header_meta'])
             <table class="meta">
                 <tr>
-                    <td style="width: 24%;">Nama Murid</td>
-                    <td style="width: 3%;">:</td>
-                    <td style="width: 73%; font-weight: bold;">{{ $student->name }}</td>
+                    <td style="width: 15%;">Nama Murid</td>
+                    <td style="width: 2%;">:</td>
+                    <td colspan="4" style="font-weight: bold;">{{ $student->name }}</td>
                 </tr>
                 <tr>
-                    <td>NIS/NISN</td>
-                    <td>:</td>
-                    <td>{{ $student->nis }} / {{ $student->nisn ?: '-' }}</td>
+                    <td style="width: 15%;">NIS/NISN</td>
+                    <td style="width: 2%;">:</td>
+                    <td style="width: 36%;">{{ $student->nis }} / {{ $student->nisn ?: '-' }}</td>
+                    <td style="width: 16%;">Semester</td>
+                    <td style="width: 2%;">:</td>
+                    <td style="width: 29%;">{{ $semesterNumber }} ( {{ $semesterWord }} )</td>
                 </tr>
                 <tr>
                     <td>Kelas</td>
                     <td>:</td>
                     <td>{{ $classroom->name }}</td>
-                </tr>
-                <tr>
-                    <td>Semester</td>
-                    <td>:</td>
-                    <td>{{ $semesterNumber }} ( {{ $semesterWord }} )</td>
-                </tr>
-                <tr>
-                    <td>Tahun Pelajaran</td>
+                    <td>Tahun Ajaran</td>
                     <td>:</td>
                     <td>{{ $period->academicYear->name }}</td>
                 </tr>
