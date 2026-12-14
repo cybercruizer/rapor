@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class ReportPeriod extends Model
 {
@@ -23,6 +24,7 @@ class ReportPeriod extends Model
         'is_active',
         'report_place',
         'report_date',
+        'biodata_dates',
         'margin_top',
         'margin_right',
         'margin_bottom',
@@ -35,6 +37,7 @@ class ReportPeriod extends Model
         return [
             'is_active' => 'boolean',
             'report_date' => 'date',
+            'biodata_dates' => 'array',
             'margin_top' => 'integer',
             'margin_right' => 'integer',
             'margin_bottom' => 'integer',
@@ -170,6 +173,21 @@ class ReportPeriod extends Model
         $typeOffset = $this->isMidterm() ? 1 : 2;
 
         return $semesterOffset + $typeOffset;
+    }
+
+    /**
+     * Ambil tanggal cetak biodata sesuai tingkat kelas, dengan fallback ke tanggal cetak rapor.
+     */
+    public function biodataDateForGradeLevel(?int $gradeLevel = null): ?Carbon
+    {
+        $dates = $this->biodata_dates ?? [];
+        $key = $gradeLevel !== null ? (string) $gradeLevel : null;
+
+        if ($key !== null && ! empty($dates[$key])) {
+            return Carbon::parse($dates[$key]);
+        }
+
+        return $this->report_date;
     }
 
     public static function active(): ?self

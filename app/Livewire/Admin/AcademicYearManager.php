@@ -21,6 +21,8 @@ class AcademicYearManager extends Component
 
     public array $periodDates = [];
 
+    public array $periodBiodataDates = [];
+
     public array $periodPlaces = [];
 
     public ?int $editingLayoutPeriodId = null;
@@ -64,6 +66,12 @@ class AcademicYearManager extends Component
         foreach (ReportPeriod::all() as $period) {
             $this->periodDates[$period->id] = $period->report_date?->format('Y-m-d') ?? '';
             $this->periodPlaces[$period->id] = $period->report_place ?? '';
+            $biodataDates = $period->biodata_dates ?? [];
+            $this->periodBiodataDates[$period->id] = [
+                '10' => $biodataDates['10'] ?? '',
+                '11' => $biodataDates['11'] ?? '',
+                '12' => $biodataDates['12'] ?? '',
+            ];
         }
     }
 
@@ -154,9 +162,25 @@ class AcademicYearManager extends Component
     public function savePeriodMeta(int $periodId): void
     {
         $period = ReportPeriod::findOrFail($periodId);
+
+        $this->validate([
+            "periodPlaces.{$periodId}" => ['nullable', 'string', 'max:100'],
+            "periodDates.{$periodId}" => ['nullable', 'date'],
+            "periodBiodataDates.{$periodId}.10" => ['nullable', 'date'],
+            "periodBiodataDates.{$periodId}.11" => ['nullable', 'date'],
+            "periodBiodataDates.{$periodId}.12" => ['nullable', 'date'],
+        ]);
+
+        $biodataDates = collect([
+            '10' => $this->periodBiodataDates[$periodId]['10'] ?? null,
+            '11' => $this->periodBiodataDates[$periodId]['11'] ?? null,
+            '12' => $this->periodBiodataDates[$periodId]['12'] ?? null,
+        ])->filter(fn (?string $date) => filled($date))->all();
+
         $period->update([
-            'report_place' => $this->periodPlaces[$periodId] ?: null,
-            'report_date' => $this->periodDates[$periodId] ?: null,
+            'report_place' => ($this->periodPlaces[$periodId] ?? '') ?: null,
+            'report_date' => ($this->periodDates[$periodId] ?? '') ?: null,
+            'biodata_dates' => $biodataDates !== [] ? $biodataDates : null,
         ]);
 
         session()->flash('status', 'Tempat dan tanggal cetak '.$period->label().' diperbarui.');

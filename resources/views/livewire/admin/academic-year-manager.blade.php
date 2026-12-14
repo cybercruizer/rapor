@@ -54,7 +54,8 @@
                                 <th class="px-3 py-2">Periode Rapor</th>
                                 <th class="px-3 py-2">Aturan</th>
                                 <th class="px-3 py-2">Tempat Cetak</th>
-                                <th class="px-3 py-2">Tanggal Cetak</th>
+                                <th class="px-3 py-2">Tanggal Cetak Rapor</th>
+                                <th class="px-3 py-2">Tanggal Cetak Biodata</th>
                                 <th class="px-3 py-2 text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -76,6 +77,16 @@
                                     <td class="px-3 py-2">
                                         <input type="date" wire:model="periodDates.{{ $period->id }}" class="rounded border border-slate-300 px-2 py-1 text-xs">
                                     </td>
+                                    <td class="px-3 py-2">
+                                        <div class="space-y-1">
+                                            @foreach([10, 11, 12] as $gradeLevel)
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-[11px] text-slate-500 w-10">Tkt {{ $gradeLevel }}</span>
+                                                    <input type="date" wire:model="periodBiodataDates.{{ $period->id }}.{{ $gradeLevel }}" class="rounded border border-slate-300 px-2 py-0.5 text-xs">
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </td>
                                     <td class="px-3 py-2 text-right space-x-2 whitespace-nowrap">
                                         <button wire:click="openLayoutSettings({{ $period->id }})" class="px-2.5 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-medium">
                                             Seting Layout
@@ -92,7 +103,7 @@
                                 </tr>
                                 @if($editingLayoutPeriodId === $period->id)
                                     <tr class="bg-slate-50/80">
-                                        <td colspan="5" class="px-4 py-4">
+                                        <td colspan="6" class="px-4 py-4">
                                             <form wire:submit="saveLayoutSettings" class="space-y-4">
                                                 <div class="text-xs font-semibold uppercase tracking-wider text-slate-700">
                                                     Seting Layout PDF Rapor — {{ $period->label() }}

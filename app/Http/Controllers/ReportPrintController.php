@@ -70,11 +70,16 @@ class ReportPrintController extends Controller
         }
 
         if ($type === 'biodata') {
+            $biodataDate = $period->biodataDateForGradeLevel($classroom->grade_level);
+            $biodataPrintDate = $biodataDate
+                ? $biodataDate->translatedFormat('d F Y')
+                : now()->translatedFormat('d F Y');
+
             $pdf = Pdf::loadView('pdf.biodata', [
                 'students' => $students,
                 'school' => $school,
                 'printPlace' => $printPlace,
-                'printDate' => $printDate,
+                'printDate' => $biodataPrintDate,
             ])->setPaper('a4', 'portrait');
 
             return $pdf->stream("biodata-{$nameSlug}.pdf");
